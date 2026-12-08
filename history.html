@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride history</title>
+<style>
+  :root { --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7;
+          --axis: #c2c2c2; --power: #257de0; --critical: #dc3c3d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030;
+            --axis: #474747; --power: #338ced; --critical: #eb6263; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #fbb315; color: #0b0b0b; }
+  [hidden] { display: none !important; }
+  .card { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+  .list { padding: 6px; align-self: start; }
+  .list a { display: block; padding: 10px; border-radius: 8px; color: inherit; text-decoration: none; }
+  .list a:hover { background: var(--grid); }
+  .list a.on { background: var(--grid); }
+  .list .when { font-weight: 600; }
+  .list .what { color: var(--ink-2); font-size: 13px; }
+  .empty { color: var(--ink-2); padding: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile .label { color: var(--ink-2); font-size: 13px; }
+  .tile .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .unit { font-size: 14px; font-weight: 400; color: var(--ink-2); margin-left: 3px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .bars { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 10px; align-items: center; font-size: 14px; }
+  .bars .track { height: 16px; }
+  .bars .bar { height: 16px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bars .val { color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+  .note { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+  .top { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  .top h2 { flex: 1; margin: 0; font-size: 18px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--axis);
+           background: var(--surface); color: var(--ink); cursor: pointer; }
+  button.danger { color: var(--critical); }
+  button.primary { background: var(--power); border-color: var(--power); color: #fff; }
+  .note a { color: var(--power); }
+  /* tablets and touch screens: bigger targets for fingers */
+  @media (pointer: coarse), (max-width: 900px) {
+    button { min-height: 44px; padding: 10px 18px; }
+    input { min-height: 44px; }
+  }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Ride history <span class="badge" id="demoBadge" hidden>Demo data</span></h1></header>
+  <nav class="card list" id="list"></nav>
+  <section id="detail"><div class="card empty">Choose a ride on the left.</div></section>
+</main>
+<script src="ride.js"></script>
+<script src="store.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+if (new URLSearchParams(location.search).has('demo')) $('demoBadge').hidden = false;
+const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const km = (m) => (m / 1000).toFixed(2);
+const dash = (v, f = (x) => x) => (v === null || v === undefined ? '–' : f(v));
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function showList() {
+  const rides = (await listRides()).sort((a, b) => b.summary.startedAt - a.summary.startedAt);
+  const sel = Number(location.hash.slice(1));
+  $('list').innerHTML = rides.length ? rides.map((r) => `<a href="#${r.id}" class="${r.id === sel ? 'on' : ''}">
+      <div class="when">${fmtDate(r.summary.startedAt)}</div>
+      <div class="what">${fmtTime(r.summary.rideTime)} · ${km(r.summary.distance)} km · ${dash(r.summary.avgPower)} W avg</div></a>`).join('')
+    : '<div class="empty">No rides yet. End a ride on the dashboard to save it here.</div>';
+}
+
+function bars(rows, color, max) {   // bar length = share of the whole ride
+  return `<div class="bars">${rows.map((r) => `<span>${esc(r.label)}</span>
+    <div class="track"><div class="bar" style="width:${(100 * r.value) / max}%;background:${r.color || color}"></div></div>
+    <span class="val">${r.text}</span>`).join('')}</div>`;
+}
+
+async function showRide() {
+  const id = Number(location.hash.slice(1));
+  await showList();
+  if (!id) return;
+  const r = await getRide(id);
+  if (!r) { $('detail').innerHTML = '<div class="card empty">This ride no longer exists.</div>'; return; }
+  const s = r.summary, total = Math.max(1, s.rideTime), pct = (v) => Math.round((100 * v) / total) + '%';
+  const e = [0, ...s.settings.zones];
+  const zoneRows = ZONE_NAMES.map((n, i) => ({ label: `${n} (${i < 3 ? `${e[i]}–${e[i + 1] - 1}` : `${e[i]}+`} W)`,
+    value: s.zones[i], text: `${fmtTime(s.zones[i])} · ${pct(s.zones[i])}`,
+    color: `color-mix(in srgb, var(--power) ${[25, 50, 75, 100][i]}%, transparent)` }));
+  const levelRows = Object.keys(s.levels).map(Number).sort((a, b) => a - b)
+    .map((l) => ({ label: `Level ${l}`, value: s.levels[l], text: `${fmtTime(s.levels[l])} · ${pct(s.levels[l])}` }));
+  const tile = (label, v, unit = '') => `<div class="card tile"><div class="label">${label}</div><div class="value">${v}<span class="unit">${unit}</span></div></div>`;
+  $('detail').innerHTML = `
+    <div class="top"><h2>${fmtDate(s.startedAt)}</h2><button class="primary" id="tcx">Download for Garmin</button><button class="danger" id="del">Delete ride</button></div>
+    <div class="note" style="margin:-4px 0 12px">Upload the file at <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Garmin Connect → Import Data</a>. It arrives as a cycling activity; you can change the type to Indoor Cycling there.</div>
+    <div class="tiles">
+      ${tile('Ride time', fmtTime(s.rideTime))}${tile('Distance', km(s.distance), 'km')}
+      ${tile('Calories', s.kcal, 'kcal')}${tile('Avg cadence', dash(s.avgCadence), 'rpm')}
+      ${tile('Avg power', dash(s.avgPower), 'W')}${tile('Max power', dash(s.maxPower), 'W')}
+      ${tile('Best 1 min', dash(s.best1min), s.best1min === null ? '' : 'W')}${tile('Best 5 min', dash(s.best5min), s.best5min === null ? '' : 'W')}
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>Time per power zone</h2>${bars(zoneRows, null, total)}</div>
+      <div class="card"><h2>Time per level</h2>${levelRows.length ? bars(levelRows, 'var(--power)', total) : '<div class="empty">No level data</div>'}</div>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>Cadence</h2>
+      ${bars([{ label: `In target ${s.settings.cadence[0]}–${s.settings.cadence[1]} rpm`, value: s.cadenceInBand,
+               text: `${fmtTime(s.cadenceInBand)} · ${pct(s.cadenceInBand)}` }], 'var(--power)', total)}
+      <div class="note">Best 1 and 5 min show “–” when the ride was shorter than that. Zones and cadence target are the settings at the time of the ride.</div>
+    </div>`;
+  $('tcx').onclick = () => {
+    const url = URL.createObjectURL(new Blob([toTcx(r)], { type: 'application/vnd.garmin.tcx+xml' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: tcxFileName(s.startedAt) });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $('del').onclick = async () => {
+    if (!confirm('Delete this ride? This cannot be undone.')) return;
+    await deleteRide(id); location.hash = ''; $('detail').innerHTML = '<div class="card empty">Ride deleted.</div>'; showList();
+  };
+}
+window.addEventListener('hashchange', showRide);
+showRide();
+</script>
+</body>
+</html>

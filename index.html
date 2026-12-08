@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bike dashboard</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2;
+    --power: #257de0; --cadence: #f47230;
+    --good: #0aac23; --good-ink: #006c10; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747;
+      --power: #338ced; --cadence: #e76624; --good-ink: #53c556;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  .status { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--axis); }
+  .status[data-state="live"] .dot { background: var(--good); }
+  .status[data-state="connecting"] .dot { background: var(--warning); }
+  .status[data-state="lost"] .dot, .status[data-state="stale"] .dot { background: var(--critical); }
+  .status[data-state="stale"] { color: var(--ink); font-weight: 600; }
+  body.stale .tile .value { opacity: .3; }
+  .tile .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--axis);
+           background: var(--surface); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--power); border-color: var(--power); color: #fff; }
+  [hidden] { display: none !important; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--warning); color: #0b0b0b; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .tile { background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+  .tile .label { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .tile .swatch { width: 10px; height: 10px; border-radius: 3px; }
+  .tile .value { font-size: 44px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .unit { font-size: 16px; font-weight: 400; color: var(--ink-2); margin-left: 4px; }
+  .small { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .small .tile { padding: 10px 16px; }
+  .small .value { font-size: 22px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .chart { background: var(--surface); border-radius: 12px; padding: 14px 16px; position: relative; }
+  .chart h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+  .chart h2 span { color: var(--ink-2); font-weight: 400; }
+  .chart canvas { width: 100%; height: 220px; display: block; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface);
+         font-size: 13px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; display: none; }
+  .zone { display: inline-flex; align-items: center; gap: 6px; }
+  .zone i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--power); }
+  .cad-ok { color: var(--good-ink); font-weight: 600; } .cad-off { color: var(--ink); font-weight: 600; }
+  .awake { color: var(--ink-2); font-size: 13px; }
+  .settings { background: var(--surface); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px;
+              display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+  .settings fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; align-items: flex-end; }
+  .settings legend { font-size: 13px; color: var(--ink-2); padding: 0; margin-bottom: 4px; }
+  .settings label { display: flex; flex-direction: column; font-size: 12px; color: var(--ink-2); }
+  .settings input { width: 72px; font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--axis);
+                    background: var(--page); color: var(--ink); }
+  .settings .err { color: var(--critical); font-size: 13px; }
+  .msg a { color: var(--power); }
+  .msg { color: var(--ink-2); font-size: 14px; margin-top: 16px; }
+  /* tablet portrait: power + cadence large on top, speed / level / time below, charts stacked */
+  @media (max-width: 900px) {
+    header { flex-wrap: wrap; }
+    .tiles { grid-template-columns: repeat(6, 1fr); }
+    .tiles .tile { grid-column: span 2; }
+    .tiles .tile:nth-child(-n+2) { grid-column: span 3; }
+    .tiles .tile:nth-child(-n+2) .value { font-size: 64px; }
+    .charts { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .tiles .tile, .tiles .tile:nth-child(-n+2) { grid-column: span 3; }
+    .small { grid-template-columns: repeat(2, 1fr); }
+  }
+  /* tablets and touch screens: bigger targets for fingers */
+  @media (pointer: coarse), (max-width: 900px) {
+    button { min-height: 44px; padding: 10px 18px; }
+    input { min-height: 44px; }
+  }
+
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Bike dashboard <span class="badge" id="demoBadge" hidden>Demo data</span></h1>
+    <div class="status" id="status" data-state="idle"><span class="dot"></span><span id="statusText">Not connected</span></div>
+    <button class="primary" id="connect">Connect</button>
+    <button id="reconnect" hidden>Reconnect</button>
+    <button id="disconnect" hidden>Disconnect</button>
+    <button id="endRide" hidden>End ride</button>
+    <button id="gameBtn">Game</button>
+    <button id="historyBtn">History</button>
+    <button id="settingsBtn">Settings</button>
+  </header>
+  <div class="awake" id="awake" hidden></div>
+
+  <form class="settings" id="settings" hidden>
+    <fieldset><legend>Power zones (W) — where each zone starts</legend>
+      <label>Steady from<input type="number" id="z1" min="1"></label>
+      <label>Hard from<input type="number" id="z2" min="1"></label>
+      <label>Very hard from<input type="number" id="z3" min="1"></label></fieldset>
+    <fieldset><legend>Cadence target (rpm)</legend>
+      <label>From<input type="number" id="c1" min="1"></label>
+      <label>To<input type="number" id="c2" min="1"></label></fieldset>
+    <button class="primary" type="submit">Save</button>
+    <span class="err" id="settingsErr"></span>
+  </form>
+
+  <section class="tiles">
+    <div class="tile"><div class="label"><span class="swatch" style="background:var(--power)"></span>Power</div>
+      <div class="value"><span id="power">–</span><span class="unit">W</span></div>
+      <div class="sub" id="zone">&nbsp;</div></div>
+    <div class="tile"><div class="label"><span class="swatch" style="background:var(--cadence)"></span>Cadence</div>
+      <div class="value"><span id="cadence">–</span><span class="unit">rpm</span></div>
+      <div class="sub" id="cadStatus">&nbsp;</div></div>
+    <div class="tile"><div class="label">Speed</div>
+      <div class="value"><span id="speed">–</span><span class="unit">km/h</span></div></div>
+    <div class="tile"><div class="label">Level</div>
+      <div class="value"><span id="resistance">–</span></div></div>
+    <div class="tile"><div class="label">Ride time</div>
+      <div class="value"><span id="elapsed">–</span></div>
+      <div class="sub">Bike console: <span id="bikeTime">–</span></div></div>
+  </section>
+
+  <section class="small">
+    <div class="tile"><div class="label">Avg power</div><div class="value"><span id="avgPower">–</span><span class="unit">W</span></div></div>
+    <div class="tile"><div class="label">Avg cadence</div><div class="value"><span id="avgCadence">–</span><span class="unit">rpm</span></div></div>
+    <div class="tile"><div class="label">Distance</div><div class="value"><span id="distance">–</span><span class="unit">km</span></div></div>
+    <div class="tile"><div class="label">Calories</div><div class="value"><span id="kcal">–</span><span class="unit">kcal</span>
+      <span class="unit" id="kcalPerHour"></span></div></div>
+  </section>
+
+  <section class="charts">
+    <div class="chart"><h2>Power <span>W · last 5 min</span></h2><canvas id="powerChart"></canvas><div class="tip"></div></div>
+    <div class="chart"><h2>Cadence <span>rpm · last 5 min</span></h2><canvas id="cadenceChart"></canvas><div class="tip"></div></div>
+  </section>
+
+  <p class="msg" id="msg">Open this page in Chrome, switch the bike's console on, and click Connect.
+    Only one app can be connected to the bike at a time.</p>
+</main>
+
+<script src="decoder.js"></script>
+<script src="ride.js"></script>
+<script src="store.js"></script>
+<script>
+const FTMS = 0x1826, BIKE_DATA = 0x2ad2;
+const WINDOW_S = 300;
+const $ = (id) => document.getElementById(id);
+const state = {};          // latest merged values from the bike
+let history = [];          // { t: ms, power, cadence } sampled once a second
+let device = null, lastPacket = 0, ride = null;
+let settings = JSON.parse(localStorage.getItem('bikeSettings') || 'null');
+if (!validSettings(settings)) settings = DEFAULT_SETTINGS;
+const ZONE_ALPHA = [0.0, 0.05, 0.1, 0.16];   // one hue, lighter → darker = easy → very hard
+let wakeLock = null;
+let userDisconnected = false, lostAt = null, reconnecting = false;
+
+// ---------- connection ----------
+function setStatus(s, text) { $('status').dataset.state = s; $('statusText').textContent = text; }
+
+async function connect() {
+  if (!navigator.bluetooth) {
+    $('msg').textContent = 'This browser cannot use Bluetooth. Open the page in Google Chrome.';
+    return;
+  }
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [FTMS] }, { namePrefix: 'JFIC' }],
+      optionalServices: [FTMS],
+    });
+    device.addEventListener('gattserverdisconnected', onDisconnected);
+    await start();
+  } catch (e) {
+    if (e.name !== 'NotFoundError') { setStatus('lost', 'Connection failed'); $('msg').textContent = e.message; }
+  }
+}
+
+async function start() {
+  userDisconnected = false;
+  setStatus('connecting', 'Connecting to ' + (device.name || 'bike') + '…');
+  $('connect').hidden = true; $('reconnect').hidden = true;
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(FTMS);
+  const ch = await svc.getCharacteristic(BIKE_DATA);
+  ch.addEventListener('characteristicvaluechanged', (ev) => onData(decodeIndoorBikeData(ev.target.value)));
+  await ch.startNotifications();
+  setStatus('live', 'Live · ' + (device.name || 'bike'));
+  $('disconnect').hidden = false;
+  keepAwake(true);
+  $('msg').textContent = '';
+}
+
+function onDisconnected() {
+  $('disconnect').hidden = true;
+  if (userDisconnected) return;
+  lostAt = Date.now();
+  setStatus('lost', 'Connection lost · reconnecting…');
+  $('msg').textContent = 'The bike disconnected. Trying to reconnect automatically every 5 seconds.';
+  reconnectLoop();
+}
+
+// keep retrying in the background; the ride and its timer carry on afterwards
+async function reconnectLoop() {
+  if (reconnecting) return;
+  reconnecting = true;
+  let attempt = 0;
+  while (device && !device.gatt.connected && !userDisconnected && shouldRetry(lostAt, Date.now())) {
+    attempt++;
+    setStatus('lost', `Connection lost · reconnecting (attempt ${attempt})…`);
+    try { await start(); break; } catch (e) { await new Promise((r) => setTimeout(r, RECONNECT_EVERY_MS)); }
+  }
+  reconnecting = false;
+  if (device && !device.gatt.connected && !userDisconnected) {
+    setStatus('lost', 'Connection lost');
+    $('reconnect').hidden = false;
+    $('msg').textContent = 'Could not reconnect for 5 minutes. Check that the bike console is on, then click Reconnect.';
+  }
+}
+
+$('connect').onclick = connect;
+$('reconnect').onclick = () => { userDisconnected = false; start().catch((e) => { setStatus('lost', 'Reconnect failed'); $('msg').textContent = e.message; }); };
+$('disconnect').onclick = () => { userDisconnected = true; keepAwake(false);
+  device.gatt.disconnect(); setStatus('idle', 'Not connected');
+  $('disconnect').hidden = true; $('reconnect').hidden = false; };
+
+// ---------- keep the screen on while connected ----------
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; showAwake(); });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* e.g. tab not visible; retried on visibilitychange */ }
+  showAwake();
+}
+function showAwake() { $('awake').hidden = !wakeLock; $('awake').textContent = 'Screen stays on during the ride'; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && device?.gatt.connected) keepAwake(true); });
+
+// ---------- settings ----------
+function fillSettings() { [$('z1').value, $('z2').value, $('z3').value] = settings.zones; [$('c1').value, $('c2').value] = settings.cadence; }
+$('settingsBtn').onclick = () => { fillSettings(); $('settingsErr').textContent = ''; $('settings').hidden = !$('settings').hidden; };
+$('settings').onsubmit = (e) => {
+  e.preventDefault();
+  const s = { zones: ['z1', 'z2', 'z3'].map((id) => Number($(id).value)), cadence: ['c1', 'c2'].map((id) => Number($(id).value)) };
+  if (!validSettings(s)) { $('settingsErr').textContent = 'Each number must be higher than the one before it.'; return; }
+  settings = s; localStorage.setItem('bikeSettings', JSON.stringify(s)); $('settings').hidden = true; render(); drawAll();
+};
+
+// ---------- ending a ride ----------
+const demoQ = new URLSearchParams(location.search).has('demo') ? '?demo' : '';
+const openHistory = (id) => window.open('history.html' + demoQ + (id ? '#' + id : ''), 'bikeHistory');
+$('historyBtn').onclick = () => openHistory();
+$('gameBtn').onclick = () => { if (device?.gatt.connected && !confirm('The game needs its own connection to the bike. Disconnect the dashboard and open the game?')) return;
+  if (device?.gatt.connected) { userDisconnected = true; device.gatt.disconnect(); }
+  location.href = 'game.html' + (demoQ ? '?sim' : ''); };
+$('endRide').onclick = () => endRide(false);
+
+async function endRide(auto) {
+  if (!ride) return;
+  const done = ride; ride = null; history = []; $('endRide').hidden = true;
+  if (done.moving < 1) { render(); drawAll(); return; }          // nothing ridden, nothing to save
+  const summary = summarize(done, settings);
+  try {
+    const id = await saveRide({ summary, samples: done.samples });
+    $('msg').innerHTML = `${auto ? 'No pedalling for 10 minutes, so the ride was ended and saved.' : 'Ride saved.'} `
+      + `<a href="#" id="viewRide">View summary</a>. A new ride starts when you pedal again.`;
+    $('viewRide').onclick = (e) => { e.preventDefault(); openHistory(id); };
+    if (!auto) openHistory(id);
+  } catch (e) { $('msg').textContent = 'Could not save the ride: ' + e.message; }
+  render(); drawAll();
+}
+
+// ---------- data ----------
+function onData(d) {
+  Object.assign(state, d);
+  if (!ride && (d.cadence ?? 0) > 0) ride = createRide(Date.now());   // a ride starts when you pedal
+  lastPacket = Date.now();
+  render();
+}
+
+const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+const show = (id, v, f = (x) => x) => { $(id).textContent = v === undefined ? '–' : f(v); };
+
+function render() {
+  show('power', state.power); show('cadence', state.cadence, Math.round);
+  show('speed', state.speed, (v) => v.toFixed(1)); show('resistance', state.resistance);
+  show('elapsed', ride?.moving, fmtTime); show('bikeTime', state.elapsed, fmtTime);
+  show('avgPower', state.avgPower); show('avgCadence', state.avgCadence, Math.round);
+  show('distance', state.distance, (v) => (v / 1000).toFixed(2)); show('kcal', state.kcal);
+  const z = zoneFor(state.power, settings.zones);
+  $('zone').innerHTML = z === null ? '&nbsp;' :
+    `<span class="zone"><i style="background:${alpha(css('--power'), [0.15, 0.4, 0.7, 1][z])}"></i>Zone ${z + 1} · ${ZONE_NAMES[z]}</span>`;
+  const cs = cadenceStatus(state.cadence, settings.cadence), [lo, hi] = settings.cadence;
+  $('cadStatus').innerHTML = cs === null ? '&nbsp;' : cs === 'ok' ? `<span class="cad-ok">✓ On target</span> (${lo}–${hi})`
+    : `<span class="cad-off">${cs === 'slow' ? '↓ Too slow' : '↑ Too fast'}</span> (target ${lo}–${hi})`;
+  $('kcalPerHour').textContent = state.kcalPerHour !== undefined ? `· ${state.kcalPerHour}/h` : '';
+}
+
+// sample once a second so both charts share one clock
+setInterval(() => {
+  if (!ride) { drawAll(); return; }
+  if (shouldAutoEnd(ride, Date.now())) { endRide(true); return; }
+  const { fresh } = tickRide(ride, state, lastPacket, Date.now());
+  $('endRide').hidden = ride.moving < 1;
+  document.body.classList.toggle('stale', !fresh);
+  const st = $('status').dataset.state;
+  if (!fresh && st === 'live') setStatus('stale', 'No data from the bike');
+  if (fresh && st === 'stale') setStatus('live', 'Live · ' + (device?.name || 'bike'));
+  render();
+  if (!fresh) { drawAll(); return; }
+  history.push({ t: Date.now(), power: state.power, cadence: state.cadence });
+  const cutoff = Date.now() - WINDOW_S * 1000;
+  while (history.length && history[0].t < cutoff) history.shift();
+  drawAll();
+}, 1000);
+
+// ---------- charts (one series each, one y-axis each) ----------
+const charts = [
+  { canvas: $('powerChart'), key: 'power', color: '--power', unit: 'W', hover: null,
+    bands: () => { const e = [0, ...settings.zones, 1e9]; return ZONE_NAMES.map((n, i) => ({ from: e[i], to: e[i + 1], fill: alpha(css('--power'), ZONE_ALPHA[i]), label: n })); } },
+  { canvas: $('cadenceChart'), key: 'cadence', color: '--cadence', unit: 'rpm', hover: null,
+    bands: () => [{ from: settings.cadence[0], to: settings.cadence[1], fill: alpha(css('--ink-2'), 0.18), label: 'Target' }] },
+];
+const alpha = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function niceMax(v) { const steps = [100, 200, 400, 600, 800, 1000, 1200, 1600, 2000]; return steps.find((s) => s >= v) || Math.ceil(v / 400) * 400; }
+
+function draw(c) {
+  const cv = c.canvas, dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 40, R = 62, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+  const now = Date.now();
+  const pts = history.filter((p) => p[c.key] !== undefined);
+  const yMax = niceMax(Math.max(100, ...pts.map((p) => p[c.key])));
+  const x = (t) => L + pw * (1 - (now - t) / (WINDOW_S * 1000));
+  const y = (v) => T + ph * (1 - v / yMax);
+  // background bands (zones / target), labelled on the right
+  g.font = '11px -apple-system, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  for (const b of c.bands()) {
+    const top = y(Math.min(b.to, yMax)), bot = y(Math.max(b.from, 0));
+    if (bot <= top) continue;
+    g.fillStyle = b.fill; g.fillRect(L, top, pw, bot - top);
+    if (bot - top >= 12) { g.fillStyle = css('--ink-2'); g.fillText(b.label, L + pw + 6, (top + bot) / 2); }
+  }
+  g.font = '12px -apple-system, sans-serif'; g.fillStyle = css('--ink-2');
+  // gridlines + y ticks
+  g.lineWidth = 1; g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const v = (yMax / 4) * i, yy = Math.round(y(v)) + 0.5;
+    g.strokeStyle = i === 0 ? css('--axis') : css('--grid');
+    g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke();
+    g.fillText(Math.round(v), L - 6, yy);
+  }
+  // x ticks: minutes ago
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let m = 0; m <= 5; m++) { g.textAlign = m === 0 ? 'right' : m === 5 ? 'left' : 'center'; g.fillText(m === 0 ? 'now' : `−${m} min`, x(now - m * 60000), T + ph + 6); }
+  // line (breaks across gaps > 3 s)
+  g.strokeStyle = css(c.color); g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+  pts.forEach((p, i) => { const gap = i && p.t - pts[i - 1].t > 3000;
+    (i === 0 || gap ? g.moveTo : g.lineTo).call(g, x(p.t), y(p[c.key])); });
+  g.stroke();
+  // hover crosshair + tooltip
+  const tip = cv.nextElementSibling;
+  if (c.hover !== null && pts.length) {
+    const t = now - (1 - (c.hover - L) / pw) * WINDOW_S * 1000;
+    const p = pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+    const px = x(p.t), py = y(p[c.key]);
+    g.strokeStyle = css('--axis'); g.lineWidth = 1; g.beginPath(); g.moveTo(px, T); g.lineTo(px, T + ph); g.stroke();
+    g.fillStyle = css(c.color); g.strokeStyle = css('--surface'); g.lineWidth = 2;
+    g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill(); g.stroke();
+    const ago = Math.round((now - p.t) / 1000);
+    tip.textContent = `${p[c.key]} ${c.unit} · ${ago ? ago + ' s ago' : 'now'}`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(px + 16 + cv.offsetLeft, cv.offsetLeft + W - tip.offsetWidth) + 'px';
+    tip.style.top = (cv.offsetTop + Math.max(0, py - 34)) + 'px';
+  } else tip.style.display = 'none';
+}
+function drawAll() { charts.forEach(draw); }
+for (const c of charts) {
+  c.canvas.addEventListener('mousemove', (e) => { const r = c.canvas.getBoundingClientRect(); c.hover = e.clientX - r.left; draw(c); });
+  c.canvas.addEventListener('mouseleave', () => { c.hover = null; draw(c); });
+}
+window.addEventListener('resize', drawAll);
+drawAll();
+
+// ---------- demo mode (?demo): synthetic data, clearly labelled, to check the layout without the bike ----------
+if (new URLSearchParams(location.search).has('demo')) {
+  $('demoBadge').hidden = false; setStatus('live', 'Demo'); $('connect').hidden = true; $('msg').textContent = '';
+  let t = 0, dist = 0; const t0 = Date.now() - WINDOW_S * 1000;
+  const fake = (sec) => { const level = sec % 120 < 60 ? 4 : 7, cad = 76 + 6 * Math.sin(sec / 9), pwr = Math.round(level * 13 + cad * 0.6 + 8 * Math.sin(sec / 4));
+    return { power: pwr, cadence: Math.round(cad), resistance: level, speed: cad * 0.27, elapsed: sec }; };
+  ride = createRide(t0);
+  for (let s = 0; s < WINDOW_S; s++) { const d = fake(s); dist += d.speed / 3.6;
+    history.push({ t: t0 + s * 1000, power: d.power, cadence: d.cadence });
+    tickRide(ride, { ...d, distance: Math.round(dist + 2500), kcal: Math.round(s / 40) }, t0 + s * 1000, t0 + s * 1000); }
+  t = WINDOW_S;
+  const tick = () => { const d = fake(t++); dist += d.speed / 3.6;
+    onData({ ...d, distance: Math.round(dist + 2500), avgPower: 88, avgCadence: 76, kcal: Math.round(t / 40), kcalPerHour: 340 }); };
+  tick();
+  if (new URLSearchParams(location.search).has('settings')) $('settingsBtn').click();
+  if (new URLSearchParams(location.search).has('end')) endRide(false);   // ?end: end the demo ride right away
+  const stall = Number(new URLSearchParams(location.search).get('stall')) || Infinity;
+  const drop = Number(new URLSearchParams(location.search).get('drop')) || Infinity;
+  let n = 0; const feed = setInterval(() => {
+    if (++n >= Math.min(stall, drop)) { clearInterval(feed);
+      if (n >= drop) setStatus('lost', 'Connection lost · reconnecting (attempt 1)…'); return; }
+    tick(); }, 1000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power game</title>
+<style>
+  :root { --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --track: #e7e7e7;
+          --accent: #257de0; --good: #0aac23; --good-ink: #006c10; --bad: #dc3c3d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --track: #303030;
+            --accent: #338ced; --good-ink: #53c556; --bad: #eb6263; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #fbb315; color: #0b0b0b; }
+  #status { color: var(--ink-2); font-size: 14px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--track);
+           background: var(--surface); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  [hidden] { display: none !important; }
+  .card { background: var(--surface); border-radius: 14px; padding: 20px; margin-top: 16px; }
+  .setup { display: flex; align-items: center; gap: 12px; }
+  .setup .target { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 110px; text-align: center; }
+  .setup .grow { flex: 1; }
+  .play { text-align: center; }
+  .row { display: flex; justify-content: space-between; color: var(--ink-2); font-size: 15px; }
+  .row b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .power { font-size: 96px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 8px; }
+  .power .unit { font-size: 28px; font-weight: 400; color: var(--ink-2); }
+  .verdict { font-size: 28px; font-weight: 700; margin: 4px 0 16px; }
+  .verdict.above { color: var(--good-ink); } .verdict.below { color: var(--bad); }
+  .bar { position: relative; height: 36px; background: var(--track); border-radius: 8px; overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 8px; transition: width .3s; background: var(--bad); }
+  .fill.above { background: var(--good); }
+  .line { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--ink); }
+  .scale { position: relative; height: 18px; font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  /* tablets and touch screens: bigger targets for fingers */
+  @media (pointer: coarse), (max-width: 900px) {
+    button { min-height: 44px; padding: 10px 18px; }
+    input { min-height: 44px; }
+  }
+  .result { text-align: center; }
+  .result .pct { font-size: 96px; font-weight: 700; line-height: 1.1; }
+  .result p { color: var(--ink-2); margin: 4px 0 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Stay above the line <span class="badge" id="simBadge" hidden>Simulated data</span></h1>
+    <span id="status">Not connected</span>
+    <button class="primary" id="connect">Connect</button>
+    <button id="back">Dashboard</button>
+  </header>
+
+  <section class="card setup" id="setup">
+    <span>Target</span>
+    <button id="minus" aria-label="Lower target">−10</button>
+    <span class="target"><span id="target">100</span> W</span>
+    <button id="plus" aria-label="Raise target">+10</button>
+    <span class="grow"></span>
+    <button class="primary" id="start" disabled>Start 2-minute round</button>
+  </section>
+
+  <section class="card play" id="play" hidden>
+    <div class="row"><span>Target <b id="playTarget"></b> W</span><span>Time left <b id="left"></b></span></div>
+    <div class="power"><span id="power">–</span><span class="unit"> W</span></div>
+    <div class="verdict" id="verdict">&nbsp;</div>
+    <div class="bar"><div class="fill" id="fill"></div><div class="line" id="line"></div></div>
+    <div class="scale" id="scale"></div>
+  </section>
+
+  <section class="card result" id="result" hidden>
+    <div class="pct" id="pct"></div>
+    <p>of the round above <b id="resTarget"></b> W</p>
+    <button class="primary" id="again">Play again</button>
+  </section>
+</main>
+
+<script src="decoder.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const ROUND_S = Number(params.get('round')) || 120;   // ?round=N only for testing
+const SMOOTH_MS = 3000;
+
+// ---------- pure game logic (testable) ----------
+const samples = [];                        // { t, power } from the bike
+function smoothedPower(now) {
+  while (samples.length && samples[0].t < now - SMOOTH_MS) samples.shift();
+  if (!samples.length) return null;
+  return Math.round(samples.reduce((a, s) => a + s.power, 0) / samples.length);
+}
+function newRound(target) { return { target, left: ROUND_S, above: 0, counted: 0 }; }
+function tickRound(r, power) {             // called once per second
+  r.left--;
+  if (power !== null) { r.counted++; if (power >= r.target) r.above++; }
+  return r.left <= 0;
+}
+const score = (r) => (r.counted ? Math.round((100 * r.above) / r.counted) : 0);
+
+// ---------- bike connection ----------
+let target = 100, round = null, timer = null, barMax = 200;
+async function connect() {
+  if (!navigator.bluetooth) { $('status').textContent = 'Open this page in Google Chrome'; return; }
+  try {
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }, { namePrefix: 'JFIC' }], optionalServices: [0x1826] });
+    $('status').textContent = 'Connecting…';
+    device.addEventListener('gattserverdisconnected', () => { $('status').textContent = 'Connection lost'; $('connect').hidden = false; });
+    const ch = await (await (await device.gatt.connect()).getPrimaryService(0x1826)).getCharacteristic(0x2ad2);
+    ch.addEventListener('characteristicvaluechanged', (e) => onData(decodeIndoorBikeData(e.target.value)));
+    await ch.startNotifications();
+    $('status').textContent = 'Connected'; $('connect').hidden = true; $('start').disabled = false;
+  } catch (e) { if (e.name !== 'NotFoundError') $('status').textContent = 'Failed: ' + e.message; }
+}
+function onData(d) { if (d.power !== undefined) { samples.push({ t: Date.now(), power: d.power }); render(); } }
+
+// ---------- screens ----------
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function setTarget(v) { target = Math.max(10, Math.min(500, v)); $('target').textContent = target; }
+function show(screen) { for (const id of ['setup', 'play', 'result']) $(id).hidden = id !== screen; }
+
+function start() {
+  round = newRound(target); show('play');
+  $('playTarget').textContent = target;
+  const max = barMax = Math.max(200, Math.ceil((target * 1.6) / 50) * 50);   // bar scale
+  $('line').style.left = `calc(${(100 * target) / max}% - 1.5px)`;
+  $('scale').innerHTML = [0, max / 2, max].map((v) => `<span style="left:${(100 * v) / max}%">${v} W</span>`).join('');
+  $('scale').firstChild.style.transform = 'none'; $('scale').lastChild.style.transform = 'translateX(-100%)';
+  render();
+  timer = setInterval(() => {
+    if (tickRound(round, smoothedPower(Date.now()))) { clearInterval(timer); finish(); } else render();
+  }, 1000);
+}
+function render() {
+  if (!round || $('play').hidden) return;
+  const p = smoothedPower(Date.now());
+  $('left').textContent = fmt(round.left);
+  $('power').textContent = p ?? '–';
+  const above = p !== null && p >= round.target;
+  $('verdict').textContent = p === null ? 'No power data' : above ? 'Above ✓' : 'Below ✗';
+  $('verdict').className = 'verdict ' + (p === null ? '' : above ? 'above' : 'below');
+  $('fill').className = 'fill' + (above ? ' above' : '');
+  $('fill').style.width = `${Math.min(100, (100 * (p ?? 0)) / barMax)}%`;
+}
+function finish() {
+  $('pct').textContent = score(round) + '%'; $('resTarget').textContent = round.target; show('result');
+}
+
+$('connect').onclick = connect;
+$('back').onclick = () => { location.href = 'index.html' + (params.has('sim') ? '?demo' : ''); };
+$('minus').onclick = () => setTarget(target - 10);
+$('plus').onclick = () => setTarget(target + 10);
+$('start').onclick = start;
+$('again').onclick = () => show('setup');
+
+// ---------- ?sim: fake power for testing the page without the bike (clearly labelled) ----------
+if (params.has('sim')) {
+  $('simBadge').hidden = false; $('status').textContent = 'Simulated'; $('connect').hidden = true; $('start').disabled = false;
+  let s = 0; setInterval(() => onData({ power: Math.round(100 + 15 * Math.sin(s++ / 5)) }), 1000);
+  if (params.has('autostart')) setTimeout(start, 3500);
+}
+</script>
+</body>
+</html>
