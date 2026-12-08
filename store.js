@@ -1,5 +1,6 @@
 // Saves rides in Chrome's IndexedDB on this Mac. Demo rides go to a separate database.
-const RIDE_DB = new URLSearchParams(location.search).has('demo') ? 'bikeRidesDemo' : 'bikeRides';
+const RIDE_Q = new URLSearchParams(location.search);
+const RIDE_DB = RIDE_Q.has('demo') || RIDE_Q.has('sim') ? 'bikeRidesDemo' : 'bikeRides';
 
 function openRideDb() {
   return new Promise((resolve, reject) => {

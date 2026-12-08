@@ -74,7 +74,7 @@ async function showList() {
   const rides = (await listRides()).sort((a, b) => b.summary.startedAt - a.summary.startedAt);
   const sel = Number(location.hash.slice(1));
   $('list').innerHTML = rides.length ? rides.map((r) => `<a href="#${r.id}" class="${r.id === sel ? 'on' : ''}">
-      <div class="when">${fmtDate(r.summary.startedAt)}</div>
+      <div class="when">${fmtDate(r.summary.startedAt)}${r.summary.training ? ` · ${esc(r.summary.training)}` : ''}</div>
       <div class="what">${fmtTime(r.summary.rideTime)} · ${km(r.summary.distance)} km · ${dash(r.summary.avgPower)} W avg</div></a>`).join('')
     : '<div class="empty">No rides yet. End a ride on the dashboard to save it here.</div>';
 }
@@ -100,7 +100,7 @@ async function showRide() {
     .map((l) => ({ label: `Level ${l}`, value: s.levels[l], text: `${fmtTime(s.levels[l])} · ${pct(s.levels[l])}` }));
   const tile = (label, v, unit = '') => `<div class="card tile"><div class="label">${label}</div><div class="value">${v}<span class="unit">${unit}</span></div></div>`;
   $('detail').innerHTML = `
-    <div class="top"><h2>${fmtDate(s.startedAt)}</h2><button class="primary" id="tcx">Download for Garmin</button><button class="danger" id="del">Delete ride</button></div>
+    <div class="top"><h2>${fmtDate(s.startedAt)}${s.training ? ` · ${esc(s.training)}` : ''}</h2><button class="primary" id="tcx">Download for Garmin</button><button class="danger" id="del">Delete ride</button></div>
     <div class="note" style="margin:-4px 0 12px">Upload the file at <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Garmin Connect → Import Data</a>. It arrives as a cycling activity; you can change the type to Indoor Cycling there.</div>
     <div class="tiles">
       ${tile('Ride time', fmtTime(s.rideTime))}${tile('Distance', km(s.distance), 'km')}
