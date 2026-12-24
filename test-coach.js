@@ -4,7 +4,7 @@ const dir = $.NSProcessInfo.processInfo.environment.objectForKey('PWD').js;
 const load = (f) => $.NSString.stringWithContentsOfFileEncodingError(dir + '/' + f, $.NSUTF8StringEncoding, null).js;
 const module = { exports: {} };
 new Function('module', load('coach.js'))(module);
-const { parseTraining, trainingState, levelStatus, positionPrompt } = module.exports;
+const { parseTraining, trainingState, levelStatus, positionPrompt, topLevel, levelText } = module.exports;
 const TRAINING_TEXTS = new Function(load('trainings.js') + '; return TRAINING_TEXTS;')();
 const out = []; let fail = 0;
 const check = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++;
@@ -21,9 +21,9 @@ throws('bad seconds rejected', () => parseTraining('X\n1:75 level 4 sit'));
 throws('zero duration rejected', () => parseTraining('X\n0:00 level 4 sit'));
 throws('no steps rejected', () => parseTraining('X'));
 throws('empty rejected', () => parseTraining(''));
-// mock trainings parse and have the advertised length
+// trainings parse and have the advertised length
 const mins = TRAINING_TEXTS.map((x) => parseTraining(x)).map((x) => [x.name, x.total / 60]);
-check('mock trainings', mins, [['Easy 15 min', 15], ['Intervals 20 min', 20], ['Climb 25 min', 25]]);
+check('trainings', mins, [['5 × 3 min at 90% HR', 50], ['Easy 15 min', 15], ['Intervals 20 min', 20], ['Climb 25 min', 25]]);
 
 // state
 check('start', trainingState(t, 0).index, 0);
@@ -38,6 +38,13 @@ check('same level ok', levelStatus(4, 4), 'ok');
 check('too low -> up', levelStatus(3, 6), 'up');
 check('too high -> down', levelStatus(7, 4), 'down');
 check('no bike data -> nothing', levelStatus(undefined, 4), null);
+
+// level range
+const r = parseTraining('R\n3:00 level 7-8 sit').steps[0];
+check('range parsed', r, { secs: 180, level: 7, pos: 'sit', maxLevel: 8 });
+check('range text', [levelText(r), levelText({ level: 4 })], ['7–8', '4']);
+check('range 6,7,8,9', [6, 7, 8, 9].map((l) => levelStatus(l, r.level, topLevel(r))), ['up', 'ok', 'ok', 'down']);
+throws('reversed range rejected', () => parseTraining('X\n1:00 level 8-7 sit'));
 
 // sit / stand prompt
 check('first step prompts', positionPrompt(trainingState(t, 0)), 'sit');

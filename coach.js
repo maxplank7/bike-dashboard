@@ -3,17 +3,23 @@
 // A training is plain text: first line is the name, then one step per line:
 //   3:00  level 4  sit
 //   1:00  level 6  stand
+//   3:00  level 7-8  sit      (a range: any level from 7 to 8 is fine)
 // Empty lines and lines starting with # are ignored.
 function parseTraining(text) {
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!lines.length) throw new Error('Training is empty');
   const name = lines.shift();
   const steps = lines.map((line, i) => {
-    const m = line.match(/^(\d+):([0-5]\d)\s+level\s+(\d+)\s+(sit|stand)$/i);
+    const m = line.match(/^(\d+):([0-5]\d)\s+level\s+(\d+)(?:-(\d+))?\s+(sit|stand)$/i);
     if (!m) throw new Error(`Line ${i + 2} is not like "3:00 level 4 sit": ${line}`);
     const secs = Number(m[1]) * 60 + Number(m[2]);
     if (secs <= 0) throw new Error(`Line ${i + 2} has no duration`);
-    return { secs, level: Number(m[3]), pos: m[4].toLowerCase() };
+    const step = { secs, level: Number(m[3]), pos: m[5].toLowerCase() };
+    if (m[4] !== undefined) {
+      step.maxLevel = Number(m[4]);
+      if (step.maxLevel <= step.level) throw new Error(`Line ${i + 2}: a level range goes from low to high`);
+    }
+    return step;
   });
   if (!steps.length) throw new Error('Training has no steps');
   return { name, steps, total: steps.reduce((a, s) => a + s.secs, 0) };
@@ -33,10 +39,14 @@ function trainingState(training, elapsed) {
   return { index: training.steps.length, step: null, intoStep: 0, left: 0, next: null, prev: null, done: true };
 }
 
-// Compare the bike's shifter position with the target level.
-function levelStatus(actual, target) {
+// Highest level that is still fine for a step, and the target as text: "4" or "7–8".
+const topLevel = (step) => step.maxLevel ?? step.level;
+const levelText = (step) => (step.maxLevel ? `${step.level}–${step.maxLevel}` : `${step.level}`);
+
+// Compare the bike's shifter position with the target level (or range target..max).
+function levelStatus(actual, target, max = target) {
   if (actual === undefined || actual === null) return null;     // no data from the bike
-  return actual === target ? 'ok' : actual < target ? 'up' : 'down';
+  return actual < target ? 'up' : actual > max ? 'down' : 'ok';
 }
 
 // Show "STAND UP" / "SIT DOWN" for the first few seconds of a step when the position changes
@@ -48,4 +58,4 @@ function positionPrompt(state) {
   return state.step.pos === 'stand' ? 'stand' : 'sit';
 }
 
-if (typeof module !== 'undefined') module.exports = { parseTraining, trainingState, levelStatus, positionPrompt };
+if (typeof module !== 'undefined') module.exports = { parseTraining, trainingState, levelStatus, positionPrompt, topLevel, levelText };

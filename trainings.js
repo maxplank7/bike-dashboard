@@ -1,5 +1,23 @@
-// Mock trainings, to be replaced by real ones. Format: see parseTraining in coach.js.
+// The first training is real; the others are mock trainings, to be replaced by real ones.
+// Format: see parseTraining in coach.js.
 const TRAINING_TEXTS = [
+`5 × 3 min at 90% HR
+# warm-up
+10:00 level 3-4 sit
+# 5 x (3 min at 90% of max heart rate, 4 min recovery)
+3:00 level 7-8 sit
+4:00 level 2-3 sit
+3:00 level 7-8 sit
+4:00 level 2-3 sit
+3:00 level 7-8 sit
+4:00 level 2-3 sit
+3:00 level 7-8 sit
+4:00 level 2-3 sit
+3:00 level 7-8 sit
+4:00 level 2-3 sit
+# cool-down
+5:00 level 2 sit`,
+
 `Easy 15 min
 3:00 level 2 sit
 4:00 level 3 sit
