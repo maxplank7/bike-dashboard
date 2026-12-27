@@ -4,219 +4,258 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@500;900&display=swap">
 <style>
-  :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #303030;
-          --up: #e76624; --down: #1b64be; --pos: #6a4ce2; --ok: #53c556; --done: #006c10; }
+  /* Boombox: level = volume knob, cadence = speaker, trainings = cassettes. All sizes hang on --u, so it fits any screen. */
+  :root { --yellow: #ffd800; --pink: #ff2e93; --blue: #3347ff; --orange: #ff8a00; --ink: #111;
+          --u: min(1.55vw, 2.45vh); --line: max(2px, .2em); }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; background: var(--page); color: var(--ink); overflow: hidden;
-         font: 16px/1.2 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Roboto, sans-serif; }
+  body { margin: 0; background: var(--yellow); color: var(--ink); overflow: hidden; font: 500 var(--u)/1.2 Outfit, -apple-system, Roboto, sans-serif; }
   [hidden] { display: none !important; }
-  .app { height: 100%; display: grid; grid-template-rows: auto 1fr auto auto; gap: 2vh; padding: 2vh 2.5vw; }
+  h1, .big { font-family: Bungee, Impact, sans-serif; font-weight: 400; margin: 0; }
+  button, select, input { font: 900 max(14px, 1.05em)/1.2 Outfit, -apple-system, Roboto, sans-serif; color: var(--ink); }
+  button, select { min-height: 44px; padding: .4em .8em; background: #fff; border: var(--line) solid var(--ink); border-radius: .5em;
+                   box-shadow: .17em .17em 0 var(--ink); cursor: pointer; }
+  button:active { transform: translate(.17em, .17em); box-shadow: none; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  button.primary { background: var(--pink); }
+  button.on { background: var(--ink); color: var(--yellow); box-shadow: none; }
+  .badge { background: var(--ink); color: #fff; font-weight: 900; font-size: max(12px, .9em); padding: .3em .7em; border-radius: .4em; }
+  .small { font-size: max(12px, .95em); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: .7em; }
+  .top h1 { flex: 1; font-size: 2em; line-height: 1.05; }
 
-  header { display: flex; align-items: center; gap: 16px; font-size: 2.6vh; }
-  header .name { font-weight: 700; }
-  header .grow { flex: 1; color: var(--ink-2); }
-  .badge { font-size: 1.8vh; padding: 3px 10px; border-radius: 6px; background: #fbb315; color: #0b0b0b; font-weight: 600; }
-  .status { color: var(--ink-2); }
-  button { font: inherit; font-size: 2.4vh; min-height: 44px; padding: 8px 18px; border-radius: 10px;
-           border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-  button.primary { background: var(--down); border-color: var(--down); color: #fff; }
+  /* riding */
+  .app { height: 100%; display: flex; flex-direction: column; gap: 1.2em; padding: 1.3em 1.6em 1.8em; }
+  .box { flex: 1; min-height: 0; background: var(--blue); border: .3em solid var(--ink); border-radius: 2em; box-shadow: .55em .55em 0 var(--ink);
+         padding: 1.3em; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 1.2em; }
+  .pan { border: .25em solid var(--ink); border-radius: 1.4em; display: flex; align-items: center; justify-content: center; gap: 1em; min-width: 0; min-height: 0; }
+  .knob { background: var(--pink); }
+  .knob svg { width: 21em; height: 90%; max-width: 52%; }
+  .knob text { font-weight: 900; font-size: 16px; text-anchor: middle; }
+  .knob text.on { font-size: 25px; fill: var(--yellow); }
+  #hand { transition: transform .4s; transform-origin: 100px 100px; }
+  .lvl { text-align: center; min-width: 9.5em; }
+  .ttl { font-weight: 900; letter-spacing: .06em; font-size: 1.3em; }
+  .level { font-size: 12em; line-height: .88; } .level.range { font-size: 5.6em; } .level.word { font-size: 5em; }
+  .spk { background: var(--orange); container-type: size; }
+  .cone { width: min(94cqw, 94cqh); height: min(94cqw, 94cqh); flex: none; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+          background: radial-gradient(circle closest-side, #fff 0 64%, var(--ink) 64% 69%, #444 69% 79%, var(--ink) 79% 85%, #444 85% 91%, var(--ink) 91%); }
+  .cone.beat { animation: thump var(--beat, 1s) infinite; }
+  @keyframes thump { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.045); } }
+  .rpm { font-size: 4.6em; line-height: 1; } .rpm.word { font-size: 2.7em; }
+  .hint { font-weight: 900; font-size: 1.15em; max-width: 11em; }
+  .deck { grid-column: 1 / -1; background: var(--ink); color: #fff; border-radius: 1em; padding: .9em 1.3em; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.6em; align-items: center; border: .25em solid var(--ink); }
+  .left { font-size: 3.6em; color: var(--yellow); line-height: 1; font-variant-numeric: tabular-nums; min-width: 3.1em; }
+  .next { min-width: 8.5em; } .next b { font-size: 1.5em; display: block; }
+  #profile { cursor: pointer; }
+  .deck.warn { background: var(--yellow); color: var(--ink); } .deck.warn .left { color: var(--ink); }
+  .deck.warn .eq i { background: #8a7500; } .deck.warn .eq i.now { background: var(--ink); }
 
-  .main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2vw; min-height: 0; }
-  .card { background: var(--surface); border-radius: 3vh; display: flex; flex-direction: column;
-          align-items: center; justify-content: center; min-height: 0; }
-  .label { font-size: 3.5vh; letter-spacing: .15em; color: var(--ink-2); font-weight: 600; }
-  .level { font-size: 40vh; font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums; }
-  .level.range { font-size: min(30vh, 24vw); white-space: nowrap; }
-  .bike { font-size: 3.2vh; color: var(--ink-2); margin-top: 1vh; }
-  .bike .ok { color: var(--ok); font-weight: 700; }
-  .posicon { font-size: 24vh; line-height: 1; }
-  .posword { font-size: 11vh; font-weight: 800; letter-spacing: .05em; margin-top: 1vh; }
-
-  footer { display: grid; grid-template-columns: auto 1fr; gap: 3vw; align-items: center; }
-  .left { font-size: 8vh; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .left small { font-size: 2.6vh; color: var(--ink-2); font-weight: 400; display: block; }
-  .next { font-size: 4vh; color: var(--ink-2); }
-  .next b { color: var(--ink); }
-  /* 5-second warning before a change */
-  footer.warn { background: #fbb315; color: #0b0b0b; border-radius: 3vh; padding: 1vh 3vw; }
-  footer.warn .left small, footer.warn .next, footer.warn .next b { color: #0b0b0b; }
-
-  /* training profile: one block per step, height = level, wider = longer */
-  .profile { display: flex; align-items: flex-end; gap: 2px; height: 7vh; position: relative; }
-  .profile i { flex-grow: var(--s); flex-basis: 0; height: var(--h); background: #3a3a3a; border-radius: 3px 3px 0 0; position: relative; }
-  .profile i.stand { background: #4a3f86; }
-  .profile i.past { opacity: .35; }
-  .profile i.now { background: var(--ink); }
-  .profile i.now.stand { background: #9887ef; }
-  .profile .mark { position: absolute; top: -1vh; bottom: 0; width: 3px; background: #fbb315; border-radius: 2px; }
+  /* equaliser: one bar per step, height = level, width = duration */
+  .eq { display: flex; align-items: flex-end; gap: 1px; height: 5.4em; position: relative; min-width: 0; }
+  .eq i { flex: var(--s) 1 0; min-width: 0; height: var(--h); background: var(--bar, #6d78ff); }
+  .eq i.past { opacity: .35; } .eq i.now { background: var(--yellow); }
+  .eq i.free { background: repeating-linear-gradient(45deg, var(--bar, #6d78ff) 0 3px, transparent 3px 6px); }
+  .eq .mark { position: absolute; top: -.3em; bottom: 0; width: 3px; background: var(--pink); }
 
   /* full-screen alert: impossible to miss */
-  .alert { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-           color: #fff; text-align: center; gap: 1vh; z-index: 10; }
-  .alert.up { background: var(--up); } .alert.down { background: var(--down); } .alert.pos { background: var(--pos); }
-  .alert.paused { background: #303030; }
-  .alert .arrow { font-size: 34vh; line-height: .9; font-weight: 800; }
-  .alert .big { font-size: 14vh; font-weight: 800; letter-spacing: .04em; }
-  .alert .small { font-size: 5vh; opacity: .9; }
-  .alert .also { font-size: 7vh; font-weight: 800; margin-top: 3vh; padding: 1.5vh 4vh; border-radius: 2vh; background: rgba(0,0,0,.25); }
-  .alert .btn { margin-top: 4vh; font-size: 4vh; padding: 2vh 5vh; border-radius: 2vh; }
+  .alert { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .6em; padding: 1em; }
+  .alert.up { background: var(--pink); } .alert.down { background: #35c9ff; } .alert.pos { background: #a98bff; } .alert.sprint { background: #3ddc84; } .alert.paused { background: var(--yellow); }
+  .alert .disc { width: 15em; height: 15em; border-radius: 50%; border: 1.6em solid var(--ink); background: var(--yellow); display: flex; align-items: center; justify-content: center; }
+  .alert.paused .disc { background: #fff; }
+  .alert .arrow { font: 900 7em/1 Outfit, sans-serif; } .alert .arrow svg { width: 1.25em; display: block; }
+  .alert .big { font-size: 6em; line-height: 1; }
+  .alert .say { font-size: 2.4em; font-weight: 900; }
+  .alert .also { font-size: 2.4em; font-weight: 900; background: #fff; border: var(--line) solid var(--ink); border-radius: .4em; padding: .2em .6em; }
   .alert.flash { animation: flash .5s steps(1) 6; }
-  @keyframes flash { 50% { filter: brightness(1.6) saturate(1.3); } }
-  .awake { font-size: 2vh; color: var(--ink-2); }
+  @keyframes flash { 50% { filter: brightness(1.35); } }
 
-  /* start and end screens */
-  .screen { position: fixed; inset: 0; z-index: 20; background: var(--page); padding: 3vh 3vw;
-            display: flex; flex-direction: column; gap: 3vh; }
-  .screen h1 { font-size: 6vh; margin: 0; flex: 1; }
-  .screen .top { display: flex; align-items: center; gap: 16px; font-size: 2.6vh; }
-  .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vw; flex: 1; min-height: 0; }
-  .choice { background: var(--surface); border: 2px solid var(--line); border-radius: 3vh; padding: 3vh 2vw; color: var(--ink);
-            display: flex; flex-direction: column; gap: 2vh; text-align: left; cursor: pointer; font: inherit; }
-  .choice:hover, .choice:focus-visible { border-color: var(--ink-2); }
-  .choice .t { font-size: 5vh; font-weight: 800; }
-  .choice .d { font-size: 3vh; color: var(--ink-2); line-height: 1.4; }
-  .choice .profile { flex: 1; min-height: 14vh; height: auto; margin-top: 2vh; }
-  .choice .go { font-size: 3.5vh; font-weight: 700; color: #fff; background: var(--down); border-radius: 2vh; padding: 2vh; text-align: center; }
-  .hint { font-size: 2.6vh; color: var(--ink-2); }
+  /* start, log, settings and end screens */
+  .screen { position: fixed; inset: 0; z-index: 20; background: var(--yellow); overflow-y: auto; padding: 1.3em 1.6em 2em; display: flex; flex-direction: column; gap: 1.1em; }
+  .screen > * { flex-shrink: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: .6em; }
+  .tapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(230px, 17.5em), 1fr)); gap: 1.1em; }
+  .tape { text-align: left; background: var(--k); border-radius: .8em; padding: .7em; box-shadow: .3em .3em 0 var(--ink); display: flex; flex-direction: column; gap: .5em; font-size: max(14px, 1em); font-weight: 500; }
+  .lbl { flex: 1; background: #fff; border: max(1.5px, .14em) solid var(--ink); border-radius: .35em; padding: .5em .7em; display: flex; flex-direction: column; gap: .2em; }
+  .lbl .t { font-weight: 900; font-size: 1.25em; line-height: 1.1; border-bottom: 2px solid var(--blue); padding-bottom: .2em; }
+  .lbl b { font-weight: 900; }
+  .reels { display: flex; align-items: center; gap: .7em; background: var(--ink); border-radius: .5em; padding: .45em .7em; --bar: var(--yellow); }
+  .reels u { flex: none; width: 2.2em; height: 2.2em; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 26%, transparent 27%), repeating-conic-gradient(#fff 0 30deg, #999 30deg 60deg); }
+  .reels .eq { flex: 1; height: 2.6em; }
+  .sheet { background: #fff; border: var(--line) solid var(--ink); border-radius: .7em; box-shadow: .3em .3em 0 var(--ink); padding: .4em 1.1em; font-size: max(15px, 1.1em); max-width: 52em; }
+  .sheet .month { font-weight: 900; padding-top: .8em; }
+  .sheet a { display: grid; grid-template-columns: 5em 1fr auto; gap: .2em .8em; align-items: baseline; padding: .7em 0; border-bottom: 2px solid var(--blue); color: inherit; text-decoration: none; }
+  .sheet a:last-child { border-bottom: 0; } .sheet a:hover b { text-decoration: underline; }
+  .sheet b { font-weight: 900; } .sheet .cat { grid-column: 2; grid-row: 2; }
+  .sheet .stopped { background: var(--orange); border-radius: .3em; padding: .1em .4em; }
+  .set { padding: 1em 1.1em; display: flex; flex-direction: column; gap: .8em; }
+  .rider { display: flex; flex-wrap: wrap; align-items: center; gap: .7em; }
+  .rider input { flex: 1; min-width: 7em; min-height: 44px; border: var(--line) solid var(--ink); border-radius: .5em; padding: .3em .6em; font-size: max(16px, 1.1em); }
+  .step { display: flex; align-items: center; gap: .6em; } .step button { min-width: 44px; } .step .big { font-size: 2em; min-width: 1.6em; text-align: center; }
+  /* one training in detail */
+  .graph { background: var(--ink); color: #fff; border-radius: 1em; padding: 1em 1.2em; }
+  .plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .7em; }
+  .plot .axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+  .plot .eq { height: 11em; cursor: pointer; --bar: var(--k); touch-action: manipulation; } .plot .eq i.now { background: #fff; }
+  .graph p { margin: .7em 0 0; font-size: max(16px, 1.4em); font-weight: 900; min-height: 1.2em; }
+  .sheet.steps { max-width: none; } .steps { display: flex; flex-direction: column; gap: .6em; padding: .9em 1.1em; }
+  .group { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8em; border: 2px solid var(--ink); border-left: .7em solid var(--k); border-radius: .5em; padding: .2em .7em; align-items: center; }
+  .group > .big { font-size: 1.5em; }
+  .line { display: grid; grid-template-columns: minmax(2.8em, 4.2em) minmax(4.9em, 6.5em) 1fr auto; gap: .5em; white-space: nowrap; padding: .4em 0; align-items: baseline; border-bottom: 1px solid #bbb; }
+  .group .line { grid-template-columns: 2.8em minmax(4.9em, 6.5em) 1fr; gap: .4em; } .group .line span:last-child { display: none; }
+  .line:last-child { border-bottom: 0; } .line b { font-weight: 900; } .line span:last-child { font-variant-numeric: tabular-nums; }
+  .go { display: flex; } .go button { flex: 1; max-width: 26em; font-size: max(18px, 1.6em); min-height: 56px; }
+  .screen.done { background: #3ddc84; align-items: center; justify-content: center; text-align: center; }
+  .done .party { font-size: 9em; line-height: 1; } .done .big { font-size: 5em; line-height: 1; }
+  .done .stats { display: flex; gap: 3.5em; font-size: 1.6em; } .done .stats b { display: block; font-size: 2em; font-weight: 900; }
+  .done .saved { font-size: 1.5em; } .done .row { display: flex; flex-wrap: wrap; gap: 1em; justify-content: center; }
 
-  .screen.done { background: var(--done); color: #fff; align-items: center; justify-content: center; text-align: center; }
-  .done .party { font-size: 22vh; line-height: 1; }
-  .done .big { font-size: 13vh; font-weight: 800; }
-  .done .stats { display: flex; gap: 6vw; font-size: 4vh; }
-  .done .stats b { display: block; font-size: 8vh; }
-  .done .saved { font-size: 3.5vh; opacity: .9; }
-  .done .row { display: flex; gap: 2vw; margin-top: 2vh; }
-  .done button { font-size: 3.5vh; padding: 2vh 4vh; border-radius: 2vh; }
+  /* category buttons wear the colour of their cassettes; the chosen one turns black with that colour as text */
+  #cats button { flex: none; background: var(--k); } #cats button.on { background: var(--ink); color: var(--k); }
 
-  /* small screens: text in the top bars never smaller than readable, touch-sized buttons */
-  header, .screen .top { font-size: max(15px, 2.6vh); flex-wrap: wrap; }
-  button { font-size: max(15px, 2.4vh); }
-  .badge, .awake { font-size: max(12px, 1.8vh); }
-
-  /* phone (or tablet) upright: stack everything and size text by screen width so it always fits */
+  /* upright phone or tablet: stack, sized by the width */
   @media (orientation: portrait) {
-    .app { gap: 1.5vh; padding: 2vh 4vw; }
-    .main { grid-template-columns: 1fr; grid-template-rows: 1.4fr 1fr; gap: 1.5vh; }
-    .level { font-size: min(22vh, 55vw); }
-    .level.range { font-size: min(18vh, 38vw); }
-    .sndlbl { display: none; }
-    header { gap: 10px; }
-    header .grow { flex-basis: 100%; order: 9; font-size: max(14px, 2vh); }
-    .label { font-size: min(3vh, 5vw); }
-    .bike { font-size: min(3vh, 4.5vw); }
-    .card:nth-child(2) { flex-direction: row; gap: 4vw; }
-    .posicon { font-size: min(14vh, 26vw); }
-    .posword { font-size: min(9vh, 15vw); margin-top: 0; }
-    .left { font-size: min(7vh, 13vw); }
-    .next { font-size: min(3.2vh, 5vw); }
-    footer { gap: 4vw; }
-    .profile { height: 5vh; }
-    .alert { padding: 0 4vw; }
-    .alert .arrow { font-size: min(30vh, 55vw); }
-    .alert .big { font-size: min(13vh, 13vw); line-height: 1.05; }
-    .alert .small { font-size: min(4.5vh, 6vw); }
-    .alert .also { font-size: min(6vh, 8vw); }
-    .alert .btn { font-size: min(4vh, 6vw); }
-    .screen { padding: 2vh 4vw; gap: 2vh; }
-    .screen h1 { font-size: min(6vh, 9vw); }
-    .choices { grid-template-columns: 1fr; grid-auto-rows: minmax(max-content, 1fr); gap: 1.5vh; overflow-y: auto; }
-    .choice { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto 1fr; gap: 1vh 4vw; padding: 1.8vh 4vw; }
-    .choice .t { font-size: min(3.5vh, 6.5vw); grid-column: 1; }
-    .choice .d { font-size: min(2.2vh, 3.8vw); grid-column: 1; line-height: 1.3; }
-    .choice .profile { grid-column: 1 / -1; grid-row: 3; min-height: 4vh; height: auto; align-self: stretch; margin: 0; }
-    .choice .go { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: min(3vh, 5vw); padding: 1.5vh 5vw; }
-    .hint { font-size: min(2.2vh, 3.6vw); }
-    .done .party { font-size: min(18vh, 35vw); }
-    .done .big { font-size: min(10vh, 11vw); }
-    .done .stats { font-size: min(3vh, 4.5vw); gap: 8vw; }
-    .done .stats b { font-size: min(6vh, 10vw); }
-    .done .saved { font-size: min(3vh, 4.5vw); }
-    .done .row { flex-direction: column; width: 80vw; }
-    .done button { font-size: min(3vh, 5vw); }
+    :root { --u: min(4vw, 2vh); }
+    .app { padding: 1.1em 1.1em 1.6em; gap: .9em; } .screen { padding: 1.1em 1.1em 2em; }
+    .top h1 { font-size: 1.6em; } .app .top h1 { flex-basis: 100%; }
+    .box { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) auto; padding: .8em; gap: .8em; border-radius: 1.6em; }
+    .knob { gap: .3em; } .knob svg { width: 11em; max-width: 50%; }
+    .lvl { min-width: 7em; } .ttl { font-size: 1.15em; } .level { font-size: 8em; } .level.range { font-size: 3.9em; } .level.word { font-size: 3.2em; }
+    .rpm { font-size: 3em; } .rpm.word { font-size: 1.8em; } .hint { font-size: 1em; max-width: 5.5em; line-height: 1.05; } #awake { display: none; }
+    #cats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1.1em; padding: 0 1.1em .4em; scrollbar-width: none; }
+    .deck { grid-template-columns: auto 1fr; gap: .5em 1.2em; padding: .7em .9em; } .deck .eq { grid-column: 1 / -1; grid-row: 2; height: 3.4em; } .left { font-size: 2.6em; }
+    .next b { font-size: 1.2em; }
+    .alert .big { font-size: 3.5em; } .alert .say, .alert .also { font-size: 1.5em; }
+    .done .big { font-size: 2.8em; } .done .stats { font-size: 1.2em; gap: 2em; }
   }
+  @media (prefers-reduced-motion: reduce) { .cone.beat, .alert.flash { animation: none; } #hand { transition: none; } }
 </style>
 </head>
 <body>
 <div class="app">
-  <header>
-    <span class="name" id="tname">–</span>
-    <span class="grow" id="stepNo"></span>
+  <header class="top">
+    <h1 id="tname">–</h1>
+    <span class="small" id="stepNo"></span>
     <span class="badge" data-sim hidden>Simulated bike</span>
-    <span class="status" data-status>Not connected</span>
-    <span class="awake" id="awake" hidden>Screen stays on</span>
-    <button data-sound aria-label="Sound on or off"></button>
+    <span class="small" data-status>Not connected</span>
+    <span class="small" id="awake" hidden>Screen stays on</span>
+    <button data-sound></button>
     <button id="stop">Stop</button>
     <button class="primary" data-connect>Connect bike</button>
   </header>
-
-  <section class="main">
-    <div class="card">
-      <div class="label">LEVEL</div>
-      <div class="level" id="target">–</div>
-      <div class="bike" id="bike">Bike not connected</div>
+  <section class="box">
+    <div class="pan knob">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><g id="ticks"></g>
+        <circle cx="100" cy="100" r="64" fill="#111"/><circle cx="100" cy="100" r="52" fill="#fff"/>
+        <g id="hand"><rect x="95" y="50" width="10" height="38" rx="4" fill="#ff2e93" stroke="#111" stroke-width="3"/></g></svg>
+      <div class="lvl"><div class="ttl">LEVEL</div><div class="big level" id="target">–</div><div class="ttl" id="bike">Bike not connected</div></div>
     </div>
-    <div class="card">
-      <div class="posicon" id="posIcon"></div>
-      <div class="posword" id="posWord">–</div>
+    <div class="pan spk"><div class="cone" id="cone">
+      <div class="ttl" id="rpmLabel">RPM</div><div class="big rpm" id="rpm">–</div><div class="hint" id="rpmHint"></div></div></div>
+    <div class="deck" id="deck">
+      <div><span class="small">this step</span><div class="big left" id="left">–</div></div>
+      <div class="eq" id="profile" aria-hidden="true"></div>
+      <div class="next" id="next"></div>
     </div>
   </section>
-
-  <footer>
-    <div class="left"><small>this step</small><span id="left">–</span></div>
-    <div class="next" id="next"></div>
-  </footer>
-
-  <div class="profile" id="profile" aria-hidden="true"></div>
 </div>
 
 <div class="alert" id="alert" hidden>
-  <div class="arrow" id="aArrow"></div>
+  <div class="disc"><div class="arrow" id="aArrow"></div></div>
   <div class="big" id="aBig"></div>
-  <div class="small" id="aSmall"></div>
+  <div class="say" id="aSmall"></div>
   <div class="also" id="aAlso" hidden></div>
-  <button class="btn" id="aBtn" hidden></button>
+  <button class="primary" id="aBtn" hidden></button>
 </div>
 
 <section class="screen" id="picker">
   <div class="top">
-    <h1>Choose a training</h1>
+    <h1>Pick your ride</h1>
     <span class="badge" data-sim hidden>Simulated bike</span>
-    <span class="status" data-status>Not connected</span>
-    <button data-sound aria-label="Sound on or off"></button>
+    <span class="small" data-status>Not connected</span>
+    <button id="toSettings"></button>
+    <button id="toDashboard">Dashboard</button>
+    <button id="toLog">Log</button>
+    <button data-sound></button>
     <button class="primary" data-connect>Connect bike</button>
   </div>
-  <div class="choices" id="choices"></div>
-  <div class="hint">Tap a training to start. It begins when you pedal and pauses when you stop.
-    Bars show the level of each step; purple means standing.</div>
+  <div class="chips" id="cats"></div>
+  <div class="chips">
+    <select id="fProgram" aria-label="Programme"></select>
+    <select id="fLength" aria-label="Length"></select>
+    <button id="fTodo" aria-pressed="false">Not done yet</button>
+  </div>
+  <div class="tapes" id="choices"></div>
+  <div class="small">Tap a tape to see its steps and levels, and to start it.</div>
+</section>
+
+<section class="screen" id="detail" hidden>
+  <div class="top"><h1 id="dtName"></h1><button data-back>Back</button></div>
+  <div id="dtInfo" style="font-size:max(15px,1.15em)"></div>
+  <div class="graph"><div class="plot"><div class="axis small" id="dtAxis" aria-hidden="true"></div><div class="eq" id="dtPlot" aria-hidden="true"></div></div>
+    <p id="dtPick"></p></div>
+  <div class="go"><button class="primary" id="dtStart">Start ▶&#xFE0E;</button></div>
+  <div class="sheet steps" id="dtSteps"></div>
+</section>
+
+<section class="screen" id="log" hidden>
+  <div class="top"><h1 id="logTitle">Training log</h1><button data-back>Back</button></div>
+  <div class="sheet" id="logList"></div>
+</section>
+
+<section class="screen" id="settings" hidden>
+  <div class="top"><h1>Riders</h1><button data-back>Back</button></div>
+  <div class="sheet set">
+    <div><b>Your level</b>: the hardest level you can hold for 1 to 2 minutes. All trainings follow it, except the ramp test. Raise it when you get stronger.</div>
+    <div id="riders"></div>
+    <div><button id="addRider">Add a rider</button></div>
+  </div>
+  <div class="sheet set">
+    <div><b>Highest level on the bike</b>: trainings never ask for more than this.</div>
+    <div class="step"><button data-max="-1" aria-label="Lower">−</button><span class="big" id="bikeMax"></span><button data-max="1" aria-label="Higher">+</button></div>
+  </div>
+  <div class="sheet set">
+    <div><b>Watts per level</b>, from all rides saved on this device. The bike's watts are not exact, but they show how much harder each level is.</div>
+    <div id="bench"></div>
+  </div>
 </section>
 
 <section class="screen done" id="done" hidden>
   <div class="party" id="dIcon">🎉</div>
-  <div class="big" id="dTitle">TRAINING DONE!</div>
+  <div class="big" id="dTitle">Training done!</div>
   <div class="stats">
-    <div><b id="dTime">–</b>ride time</div>
-    <div><b id="dDist">–</b>km</div>
-    <div><b id="dKcal">–</b>kcal</div>
+    <div><b id="dTime">–</b>ride time</div><div><b id="dDist">–</b>km</div><div><b id="dKcal">–</b>kcal</div>
   </div>
   <div class="saved" id="dSaved"></div>
-  <div class="row"><button id="again">Another training</button><button id="toHistory">See history</button></div>
+  <div class="row"><button id="again">Another training</button><button id="doneLog">See log</button></div>
 </section>
 
-<script src="decoder.js"></script>
-<script src="ride.js"></script>
-<script src="store.js"></script>
-<script src="coach.js"></script>
-<script src="trainings.js"></script>
+<script src="decoder.js?v=2"></script>
+<script src="ride.js?v=2"></script>
+<script src="store.js?v=2"></script>
+<script src="coach.js?v=2"></script>
+<script src="trainings.js?v=2"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
 const params = new URLSearchParams(location.search);
 const SIM = params.has('sim');
-const POS = { sit: { icon: '🪑', word: 'SIT', cmd: 'SIT DOWN' }, stand: { icon: '🧍', word: 'STAND', cmd: 'STAND UP' } };
+const POS = { sit: { icon: '🪑', word: 'Sit', cmd: 'Sit down' }, stand: { icon: '🧍', word: 'Stand', cmd: 'Stand up' } };
+const CATEGORIES = { Endurance: '#3ddc84', Tempo: '#ff8a00', Threshold: '#ff4b3e', Intervals: '#ff2e93', Technique: '#35c9ff', Test: '#a98bff' };
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const TRAININGS = TRAINING_TEXTS.map(parseTraining);
+
+// ---------- riders (each with an own level and log, kept on this device) ----------
+let crew;
+try { crew = cleanRiders(JSON.parse(localStorage.getItem('coachRiders'))); } catch (e) { crew = cleanRiders(null); }
+const rider = () => crew.riders.find((x) => x.id === crew.active);
+const fitted = (t) => fitTraining(t, { hardLevel: rider().hardLevel, bikeMax: crew.bikeMax });
+function saveCrew() { crew = cleanRiders(crew); localStorage.setItem('coachRiders', JSON.stringify(crew)); showRiders(); showPicker(); }
 
 let training = null, elapsed = 0, ride = null, finished = false;
 const bike = { state: {}, at: 0 };
@@ -251,7 +290,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------- sound (on/off remembered on this device) ----------
 let soundOn = localStorage.getItem('coachSound') !== 'off', audio = null;
-function showSound() { $$('[data-sound]').forEach((b) => (b.innerHTML = soundOn ? '🔊<span class="sndlbl"> Sound on</span>' : '🔇<span class="sndlbl"> Sound off</span>')); }
+function showSound() { $$('[data-sound]').forEach((b) => ((b.innerHTML = soundOn ? '🔊' : '🔇'), b.setAttribute('aria-label', soundOn ? 'Sound is on' : 'Sound is off'))); }
 $$('[data-sound]').forEach((b) => (b.onclick = () => { soundOn = !soundOn; localStorage.setItem('coachSound', soundOn ? 'on' : 'off'); showSound(); if (soundOn) SOUND.tick(); }));
 showSound();
 // browsers only allow sound after a tap, so any tap unlocks it
@@ -267,103 +306,246 @@ function beep(freqs, len = 0.15) {
 }
 const SOUND = { tick: () => beep([880], 0.1), change: () => beep([660, 990], 0.25), done: () => beep([523, 659, 784, 1047], 0.2) };
 
-// ---------- training profile (also used on the start screen) ----------
+// ---------- training profile (also used on the cassettes) ----------
+const peak = (t) => Math.max(0, ...t.steps.map((s) => topLevel(s) ?? 0));
 function profileHtml(t, elapsedNow = null) {
-  const max = Math.max(...t.steps.map(topLevel), 1);
-  const st = elapsedNow === null ? null : trainingState(t, elapsedNow);
+  const max = peak(t) || 1, st = elapsedNow === null ? null : trainingState(t, elapsedNow);
   const blocks = t.steps.map((s, i) => {
-    const cls = [s.pos === 'stand' ? 'stand' : '', st && i < st.index ? 'past' : '', st && i === st.index ? 'now' : ''].join(' ');
-    return `<i class="${cls}" style="--s:${s.secs};--h:${Math.max(12, (100 * topLevel(s)) / max)}%"></i>`;
+    const cls = [s.level === null ? 'free' : '', st && i < st.index ? 'past' : '', st && i === st.index ? 'now' : ''].join(' ');
+    return `<i class="${cls}" style="--s:${s.secs};--h:${s.level === null ? 35 : Math.max(8, (100 * topLevel(s)) / max)}%"></i>`;
   }).join('');
-  const mark = st ? `<span class="mark" style="left:${(100 * Math.min(elapsedNow, t.total)) / t.total}%"></span>` : '';
-  return blocks + mark;
+  return blocks + (st ? `<span class="mark" style="left:${(100 * Math.min(elapsedNow, t.total)) / t.total}%"></span>` : '');
 }
 
 // ---------- start screen ----------
-$('choices').innerHTML = TRAININGS.map((t, i) => {
-  const max = Math.max(...t.steps.map(topLevel));
-  const stands = t.steps.filter((s) => s.pos === 'stand').length;
-  return `<button class="choice" data-i="${i}">
-    <span class="t">${t.name}</span>
-    <span class="d">${Math.round(t.total / 60)} minutes · up to level ${max}<br>${stands ? `${stands}× standing` : 'all seated'}</span>
-    <span class="profile">${profileHtml(t)}</span>
-    <span class="go">Start ▶</span></button>`;
-}).join('');
-$$('.choice').forEach((b) => (b.onclick = () => start(Number(b.dataset.i))));
+const LENGTHS = { 'Any length': () => true, 'Up to 45 min': (m) => m <= 45, '46–60 min': (m) => m > 45 && m <= 60, '61–90 min': (m) => m > 60 && m <= 90, 'Over 90 min': (m) => m > 90 };
+const ANY_PROGRAM = 'All programmes';
+const filter = { category: 'All', program: ANY_PROGRAM, length: 'Any length', todo: false };
+let myRides = [];      // this rider's saved trainings, newest first
+const options = (list) => list.map((x) => `<option>${x}</option>`).join('');
+$('fProgram').innerHTML = options([ANY_PROGRAM, ...new Set(TRAININGS.map((t) => t.program))]);
+$('fLength').innerHTML = options(Object.keys(LENGTHS));
+$('fProgram').onchange = (e) => { filter.program = e.target.value; showPicker(); };
+$('fLength').onchange = (e) => { filter.length = e.target.value; showPicker(); };
+$('fTodo').onclick = () => { filter.todo = !filter.todo; showPicker(); };
+
+async function loadRides() {
+  try { myRides = (await listRides()).filter((r) => r.summary.training && rideOf(r.summary, crew.active)).sort((a, b) => b.summary.startedAt - a.summary.startedAt); }
+  catch (e) { myRides = []; }
+}
+const shortDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+function pastRides(t) {
+  const rides = myRides.filter((r) => r.summary.training === t.name), full = rides.filter((r) => rideCompleted(r.summary, TRAININGS));
+  return { full: full.length, text: full.length ? `✓ ${full.length}× · last ${shortDate(full[0].summary.startedAt)}`
+    : rides.length ? `◐ Stopped early ${shortDate(rides[0].summary.startedAt)}` : 'Not done yet' };
+}
+async function showPicker() {
+  await loadRides();
+  $('toSettings').textContent = `${rider().name} · level ${rider().hardLevel} ⚙`;
+  $('fTodo').classList.toggle('on', filter.todo); $('fTodo').setAttribute('aria-pressed', filter.todo);
+  const base = TRAININGS.map((t, i) => ({ t, i, h: pastRides(t) })).filter(({ t, h }) => (filter.program === ANY_PROGRAM || t.program === filter.program)
+    && LENGTHS[filter.length](Math.round(t.total / 60)) && !(filter.todo && h.full));
+  $('cats').innerHTML = ['All', ...Object.keys(CATEGORIES)].map((c) => `<button data-c="${c}" style="--k:${CATEGORIES[c] || '#fff'}" class="${c === filter.category ? 'on' : ''}" aria-pressed="${c === filter.category}">${c} ${
+    base.filter(({ t }) => c === 'All' || t.category === c).length}</button>`).join('');
+  $$('#cats button').forEach((b) => (b.onclick = () => { filter.category = b.dataset.c; showPicker(); }));
+  $('choices').innerHTML = base.filter(({ t }) => filter.category === 'All' || t.category === filter.category).map(({ t: raw, i, h }) => {
+    const t = fitted(raw), top = peak(t);
+    return `<button class="tape" data-i="${i}" style="--k:${CATEGORIES[t.category] || '#fff'}">
+      <span class="lbl"><span class="t">${esc(t.name)}</span><span><b>${t.category}</b> · ${Math.round(t.total / 60)} min · ${top ? `up to level ${top}` : 'free'}</span>
+      <span>${t.program}${t.weeks ? ' · ' + t.weeks : ''}</span><span>${h.text}</span></span>
+      <span class="reels" aria-hidden="true"><u></u><span class="eq">${profileHtml(t)}</span><u></u></span></button>`;
+  }).join('') || '<div>No trainings match these filters.</div>';
+  $$('.tape').forEach((b) => (b.onclick = () => showDetail(Number(b.dataset.i))));
+}
+$('toDashboard').onclick = () => { location.href = 'index.html' + (SIM ? '?demo' : ''); };
+
+// ---------- one training in detail ----------
+// the step under a tap on a profile; works for bars too thin to hit
+function stepAt(t, el, e) {
+  const box = el.getBoundingClientRect(), at = Math.min(t.total - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * t.total)));
+  const st = trainingState(t, at);
+  return { ...st, from: at - st.intoStep };
+}
+const stepWhen = (st) => `${fmt(st.from)}–${fmt(st.from + st.step.secs)}`;
+function showDetail(i) {
+  const t = fitted(TRAININGS[i]), top = peak(t), hint = 'Tap a bar to see its level';
+  $('dtName').textContent = t.name; $('detail').style.setProperty('--k', CATEGORIES[t.category] || '#fff');
+  $('dtInfo').textContent = [t.category, t.program, t.weeks, `${Math.round(t.total / 60)} min`, pastRides(t).text,
+    t.name === RAMP_TEST ? '' : `levels for ${rider().name}, level ${rider().hardLevel}`].filter(Boolean).join(' · ');
+  $('dtAxis').innerHTML = top ? `<span>${top}</span><span>${Math.round(top / 2)}</span><span>0</span>` : '';
+  $('dtPlot').innerHTML = profileHtml(t); $('dtPick').textContent = hint;
+  $('dtPlot').onclick = (e) => {
+    const st = stepAt(t, $('dtPlot'), e);
+    $$('#dtPlot i').forEach((b, k) => b.classList.toggle('now', k === st.index));
+    $('dtPick').textContent = `${stepText(st.step)} · ${fmt(st.step.secs)} long · at ${stepWhen(st)}`;
+  };
+  let at = 0;
+  $('dtSteps').innerHTML = groupSteps(t.steps).map((g) => {
+    const lines = g.steps.map((s) => { const from = at; at += s.secs;
+      return `<div class="line"><b>${fmt(s.secs)}</b><b>${s.level === null ? 'Free' : `Level ${levelText(s)}`}</b><span>${s.sprint ? 'sprint!' : s.rpm ? `${s.rpm} rpm` : s.pos ? POS[s.pos].word.toLowerCase() : 'own pace'}</span><span>${g.times > 1 ? '' : `at ${fmt(from)}`}</span></div>`; }).join('');
+    at += g.steps.reduce((a, s) => a + s.secs, 0) * (g.times - 1);
+    return g.times > 1 ? `<div class="group"><span class="big">${g.times}×</span><div>${lines}</div></div>` : lines;
+  }).join('');
+  $('dtStart').onclick = () => start(i);
+  $$('.screen').forEach((x) => (x.hidden = x.id !== 'detail'));
+  $('detail').scrollTop = 0;
+}
+// while riding: tap the profile to look at any step for a moment; the training goes on
+let peek = null;
+$('profile').onclick = (e) => { if (training && !finished) { peek = { st: stepAt(training, $('profile'), e), until: Date.now() + 5000 }; render(); } };
 
 function start(i, at = 0) {
-  training = TRAININGS[i]; elapsed = at; finished = false; ride = createRide(Date.now());
-  $('picker').hidden = true; $('done').hidden = true;
+  peek = null;
+  training = fitted(TRAININGS[i]); elapsed = at; finished = false; ride = createRide(Date.now());
+  $$('.screen').forEach((s) => (s.hidden = true));
   render();
 }
 
+// ---------- log ----------
+const openRide = (id) => window.open('history.html' + (SIM ? '?demo' : '') + (id ? '#' + id : ''), 'bikeHistory');
+async function showLog() {
+  await loadRides();
+  $('logTitle').textContent = `${rider().name}’s log`;
+  let month = '';
+  $('logList').innerHTML = myRides.map(({ id, summary: s }) => {
+    const d = new Date(s.startedAt), m = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), head = m === month ? '' : `<div class="month">${m}</div>`;
+    month = m;
+    const t = TRAININGS.find((x) => x.name === s.training), full = rideCompleted(s, TRAININGS), mins = Math.round(s.rideTime / 60);
+    return `${head}<a href="#" data-id="${id}"><span>${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}</span><b>${esc(s.training)}</b>
+      <span>${full === false ? `<span class="stopped">◐ ${mins}${t ? ` of ${Math.round(t.total / 60)}` : ''} min</span>` : `${full ? '✓ ' : ''}${mins} min`}</span>
+      <span class="cat">${t?.category ?? ''}${s.riderLevel ? `${t?.category ? ' · ' : ''}your level was ${s.riderLevel}` : ''}</span></a>`;
+  }).join('') || '<p>No trainings yet. Finish one and it shows up here.</p>';
+  $$('#logList a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openRide(a.dataset.id); }));
+  $$('.screen').forEach((x) => (x.hidden = x.id !== 'log'));
+}
+function backToPicker() { training = null; $$('.screen').forEach((x) => (x.hidden = x.id !== 'picker')); showPicker(); render(); }
+$$('[data-back]').forEach((b) => (b.onclick = backToPicker));
+$('toLog').onclick = showLog; $('doneLog').onclick = showLog;
+
+// ---------- settings: riders ----------
+function showRiders() {
+  $('bikeMax').textContent = crew.bikeMax;
+  $('riders').innerHTML = crew.riders.map((x) => `<div class="rider" data-id="${x.id}" style="padding:.4em 0">
+    <button data-use class="${x.id === crew.active ? 'on' : ''}" aria-pressed="${x.id === crew.active}">${x.id === crew.active ? '✓ Riding' : 'Choose'}</button>
+    <input value="${esc(x.name)}" maxlength="20" aria-label="Name">
+    <span class="step"><button data-lv="-1" aria-label="Lower level">−</button><span class="big">${x.hardLevel}</span><button data-lv="1" aria-label="Higher level">+</button></span></div>`).join('');
+  $$('.rider').forEach((row) => {
+    const x = crew.riders.find((q) => q.id === Number(row.dataset.id));
+    row.querySelector('[data-use]').onclick = () => { crew.active = x.id; saveCrew(); };
+    row.querySelector('input').onchange = (e) => { x.name = e.target.value; saveCrew(); };
+    row.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { x.hardLevel += Number(b.dataset.lv); saveCrew(); }));
+  });
+}
+$$('[data-max]').forEach((b) => (b.onclick = () => { crew.bikeMax += Number(b.dataset.max); saveCrew(); }));
+$('addRider').onclick = () => { crew.riders.push({ id: Math.max(...crew.riders.map((x) => x.id)) + 1, name: '', hardLevel: DEFAULT_FIT.hardLevel }); saveCrew(); };
+async function showBenchmark() {
+  let rows = [];
+  try { rows = levelBenchmark(await listRides()); } catch (e) { /* no storage: show the empty text */ }
+  $('bench').innerHTML = rows.map((x) => `<div class="line" style="grid-template-columns:5em 5em 1fr auto"><b>Level ${x.level}</b><b>${x.watts} W</b><span>at ${x.rpm} rpm</span><span>${fmt(x.secs)} ridden</span></div>`).join('')
+    || 'Nothing yet. A level shows up here after 30 seconds of riding on it.';
+}
+$('toSettings').onclick = () => { showRiders(); showBenchmark(); $$('.screen').forEach((x) => (x.hidden = x.id !== 'settings')); };
+
 // ---------- end screen + saving ----------
 $('stop').onclick = () => { if (confirm('Stop this training? What you rode so far is saved.')) finish(true); };
-$('again').onclick = () => { training = null; $('done').hidden = true; $('picker').hidden = false; render(); };
-$('toHistory').onclick = () => window.open('history.html' + (SIM ? '?demo' : ''), 'bikeHistory');
+$('again').onclick = backToPicker;
 
 async function finish(early) {
   if (finished) return;
   finished = true; $('alert').hidden = true;
   const done = ride; ride = null;
   const summary = summarize(done, JSON.parse(localStorage.getItem('bikeSettings') || 'null') || DEFAULT_SETTINGS);
-  summary.training = training.name;
-  $('dIcon').textContent = early ? '👍' : '🎉';
-  $('dTitle').textContent = early ? 'GOOD EFFORT!' : 'TRAINING DONE!';
+  // a ramp test ends when you cannot go on, so stopping is finishing
+  const complete = !early || training.name === RAMP_TEST;
+  Object.assign(summary, { training: training.name, completed: complete, rider: crew.active, riderName: rider().name,
+    riderLevel: rider().hardLevel });
+  $('dIcon').textContent = complete ? '🎉' : '👍';
+  $('dTitle').textContent = complete ? 'Training done!' : 'Good effort!';
   $('dTime').textContent = fmt(summary.rideTime);
   $('dDist').textContent = (summary.distance / 1000).toFixed(1);
   $('dKcal').textContent = summary.kcal;
   $('done').hidden = false;
   if (!early) SOUND.done();
   if (summary.rideTime < 1) { $('dSaved').textContent = 'Nothing ridden, so nothing saved.'; return; }
-  try { await saveRide({ summary, samples: done.samples }); $('dSaved').textContent = '✓ Saved to your ride history'; }
+  try { await saveRide({ summary, samples: done.samples }); $('dSaved').textContent = `✓ Saved in ${rider().name}’s log`; }
   catch (e) { $('dSaved').textContent = 'Could not save: ' + e.message; }
 }
 
 // ---------- training screen ----------
+const knobAngle = (level) => -135 + (270 * (level - 1)) / (crew.bikeMax - 1);
+function drawKnob(step) {
+  const top = topLevel(step);
+  $('ticks').innerHTML = Array.from({ length: crew.bikeMax }, (_, i) => {
+    const a = (knobAngle(i + 1) * Math.PI) / 180, on = step.level !== null && i + 1 >= step.level && i + 1 <= top;
+    return `<text x="${100 + 84 * Math.sin(a)}" y="${106 - 84 * Math.cos(a)}" class="${on ? 'on' : ''}">${i + 1}</text>`;
+  }).join('');
+}
+// what a step asks for, in a few words: "Level 5 · 90 rpm"
+const stepText = (s) => [s.level === null ? 'Free' : `Level ${levelText(s)}`, s.sprint ? 'sprint!' : s.rpm ? `${s.rpm} rpm` : s.pos ? POS[s.pos].word.toLowerCase() : ''].filter(Boolean).join(' · ');
+
+function drawSpeaker(step) {
+  const now = fresh() && bike.state.cadence !== undefined ? Math.round(bike.state.cadence) : null, hint = cadenceHint(now, step.rpm);
+  const word = step.sprint ? 'Go!' : !step.rpm && step.pos ? POS[step.pos].word : null;
+  $('rpmLabel').textContent = step.sprint ? 'SPRINT' : word ? POS[step.pos].icon : 'RPM';
+  $('rpm').textContent = word ?? step.rpm ?? now ?? '–'; $('rpm').classList.toggle('word', !!word);
+  $('rpmHint').textContent = step.sprint ? 'as fast as you can' : !step.rpm ? (word ? (now === null ? '' : `${now} rpm`) : 'your own pace')
+    : hint === null ? '' : hint === 'ok' ? `✓ now ${now}` : `now ${now} · ${hint} ${hint === 'faster' ? '↑' : '↓'}`;
+  const beat = step.rpm && !step.sprint ? `${60 / step.rpm}s` : '';     // the speaker thumps in the rhythm to pedal
+  $('cone').classList.toggle('beat', !!beat);
+  if (beat && $('cone').style.getPropertyValue('--beat') !== beat) $('cone').style.setProperty('--beat', beat);
+}
+
 function render() {
   if (!training || finished) { $('alert').hidden = true; return; }
   const st = trainingState(training, elapsed);
   $('tname').textContent = training.name;
   $('profile').innerHTML = profileHtml(training, elapsed);
   if (st.done) return;
-  const step = st.step, pos = POS[step.pos], level = bike.state.resistance;
+  const step = st.step, level = bike.state.resistance;
   $('stepNo').textContent = `Step ${st.index + 1} of ${training.steps.length} · ${fmt(training.total - elapsed)} to go`;
-  $('target').textContent = levelText(step); $('target').classList.toggle('range', !!step.maxLevel);
-  $('posIcon').textContent = pos.icon; $('posWord').textContent = pos.word;
+  $('target').textContent = levelText(step);
+  $('target').classList.toggle('range', !!step.maxLevel || step.level >= 10); $('target').classList.toggle('word', step.level === null);
+  drawKnob(step); drawSpeaker(step);
+  const shown = fresh() && level !== undefined ? level : step.level ?? 1;       // the knob points at the bike's own level
+  $('hand').style.transform = `rotate(${knobAngle(Math.min(crew.bikeMax, Math.max(1, shown)))}deg)`;
   $('left').textContent = fmt(st.left);
 
-  const warn = st.next && st.left <= 5;
-  document.querySelector('footer').classList.toggle('warn', !!warn);
-  $('next').innerHTML = warn ? `<b>CHANGE IN ${st.left}</b> → Level ${levelText(st.next)} · ${POS[st.next.pos].word}`
-    : st.next ? `Then: <b>Level ${levelText(st.next)} · ${POS[st.next.pos].word}</b>` : 'Last step: almost done!';
+  const warn = st.next && st.left <= 5 && step.secs > 5;
+  $('deck').classList.toggle('warn', !!warn);
+  if (peek && (warn || Date.now() > peek.until)) peek = null;      // a coming change matters more
+  $('next').innerHTML = peek ? `<span class="small">at ${stepWhen(peek.st)}</span><b>${stepText(peek.st.step)}</b>` : st.next ? `<span class="small">${warn ? `change in ${st.left}` : 'next up'}</span><b>${stepText(st.next)}</b>` : '<b>Last step: almost done!</b>';
 
   const lv = fresh() ? levelStatus(level, step.level, topLevel(step)) : null;
-  $('bike').innerHTML = !fresh() ? 'Bike not connected'
-    : lv === 'ok' ? `<span class="ok">✓ You're on level ${level}</span>` : `Bike is on level ${level}`;
+  $('bike').textContent = !fresh() ? 'Bike not connected' : step.level === null ? `you pick · now ${level ?? '–'}` : lv === 'ok' ? '✓ spot on' : `now ${level ?? '–'}`;
 
-  // what fills the screen: paused > wrong level (stays until fixed) > sit/stand prompt (first seconds of a step)
+  // what fills the screen: paused > wrong level (stays until fixed) > sprint > sit/stand prompt (first seconds of a step)
   const pp = positionPrompt(st), a = $('alert'), flash = st.intoStep < 3 && elapsed > 0 ? ' flash' : '';
-  $('aBtn').hidden = true;
+  const also = pp ? `and ${POS[pp].cmd.toLowerCase()} ${POS[pp].icon}` : step.sprint ? 'and sprint!' : '';
+  $('aBtn').hidden = true; $('aAlso').hidden = true;
   if (paused()) {
     a.className = 'alert paused';
-    $('aArrow').textContent = elapsed === 0 ? '▶' : '⏸';
-    $('aBig').textContent = elapsed === 0 ? 'START PEDALLING' : 'PAUSED';
+    $('aArrow').textContent = elapsed === 0 ? '▶\uFE0E' : 'II';
+    $('aBig').textContent = elapsed === 0 ? 'Start pedalling' : 'Paused';
     $('aSmall').textContent = !fresh() ? 'No data from the bike. Is the console on?'
-      : elapsed === 0 ? `${training.name} starts when you pedal · first: level ${levelText(step)}` : 'Pedal to continue';
-    $('aAlso').hidden = true; a.hidden = false;
+      : elapsed === 0 ? `${training.name} · first: ${stepText(step)}` : 'Pedal to continue';
+    a.hidden = false;
     if (!fresh()) { $('aBtn').hidden = false; $('aBtn').textContent = 'Connect bike'; }
   } else if (lv === 'up' || lv === 'down') {
     a.className = 'alert ' + lv + flash;
-    $('aArrow').textContent = lv === 'up' ? '⬆' : '⬇';
-    $('aBig').textContent = lv === 'up' ? 'SHIFT UP' : 'SHIFT DOWN';
-    $('aSmall').textContent = `to level ${levelText(step)}  ·  now ${level}`;
-    $('aAlso').hidden = !pp; $('aAlso').textContent = pp ? `and ${POS[pp].cmd} ${POS[pp].icon}` : '';
+    $('aArrow').innerHTML = `<svg viewBox="0 0 100 100"${lv === 'down' ? ' style="transform:rotate(180deg)"' : ''}><path d="M50 4 94 50H68V96H32V50H6Z"/></svg>`;
+    $('aBig').textContent = lv === 'up' ? 'Shift up!' : 'Shift down!';
+    $('aSmall').textContent = `to level ${levelText(step)} · now ${level}`;
+    $('aAlso').hidden = !also; $('aAlso').textContent = also;
+    a.hidden = false;
+  } else if (step.sprint) {
+    a.className = 'alert sprint' + flash;
+    $('aArrow').textContent = st.left; $('aBig').textContent = 'Sprint!';
+    $('aSmall').textContent = `stay on level ${levelText(step)}, pedal as fast as you can`;
     a.hidden = false;
   } else if (pp) {
     a.className = 'alert pos' + flash;
     $('aArrow').textContent = POS[pp].icon; $('aBig').textContent = POS[pp].cmd;
-    $('aSmall').textContent = `level ${levelText(step)}`; $('aAlso').hidden = true;
+    $('aSmall').textContent = `level ${levelText(step)}`;
     a.hidden = false;
   } else a.hidden = true;
 }
@@ -380,10 +562,12 @@ setInterval(() => {
     const st = trainingState(training, elapsed);
     if (st.done) { render(); finish(false); return; }
     if (st.index !== before) SOUND.change();
-    else if (st.next && st.left <= 3) SOUND.tick();
+    else if (st.next && st.left <= 3 && st.step.secs >= 30) SOUND.tick();
   }
   render();
 }, 1000);
+
+showPicker();
 
 // ---------- ?sim: fake bike for testing (clearly labelled) ----------
 // The shifter follows the target after 4 s. ?simLevel=N fixes it, ?simCadence=0 = not pedalling,
@@ -393,9 +577,9 @@ if (SIM) {
   const fixed = params.get('simLevel');
   let lag = 0, lastTarget = null, dist = 0, sec = 0;
   const feed = () => {
-    const target = training ? trainingState(training, elapsed).step?.level : 3;
+    const target = (training ? trainingState(training, elapsed).step?.level : 3) ?? undefined;
     if (target !== lastTarget) { lastTarget = target; lag = 4; }
-    let level = bike.state.resistance ?? (fixed !== null ? Number(fixed) : target);
+    let level = bike.state.resistance ?? (fixed !== null ? Number(fixed) : target ?? 3);
     if (fixed !== null) level = Number(fixed);
     else if (lag > 0) lag--; else if (target !== undefined && level !== target) level += Math.sign(target - level);
     const cadence = Number(params.get('simCadence') ?? 80), speed = cadence * 0.27;

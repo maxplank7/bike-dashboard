@@ -97,6 +97,7 @@
     <button id="reconnect" hidden>Reconnect</button>
     <button id="disconnect" hidden>Disconnect</button>
     <button id="endRide" hidden>End ride</button>
+    <button id="coachBtn">Coach</button>
     <button id="gameBtn">Game</button>
     <button id="historyBtn">History</button>
     <button id="settingsBtn">Settings</button>
@@ -148,9 +149,9 @@
     Only one app can be connected to the bike at a time.</p>
 </main>
 
-<script src="decoder.js"></script>
-<script src="ride.js"></script>
-<script src="store.js"></script>
+<script src="decoder.js?v=2"></script>
+<script src="ride.js?v=2"></script>
+<script src="store.js?v=2"></script>
 <script>
 const FTMS = 0x1826, BIKE_DATA = 0x2ad2;
 const WINDOW_S = 300;
@@ -260,9 +261,15 @@ $('settings').onsubmit = (e) => {
 const demoQ = new URLSearchParams(location.search).has('demo') ? '?demo' : '';
 const openHistory = (id) => window.open('history.html' + demoQ + (id ? '#' + id : ''), 'bikeHistory');
 $('historyBtn').onclick = () => openHistory();
-$('gameBtn').onclick = () => { if (device?.gatt.connected && !confirm('The game needs its own connection to the bike. Disconnect the dashboard and open the game?')) return;
+// the bike accepts one connection at a time, so the other pages need the dashboard to let go first
+async function openPage(name, file) {
+  if (device?.gatt.connected && !confirm(`The ${name} needs its own connection to the bike. Disconnect the dashboard and open the ${name}?`)) return;
   if (device?.gatt.connected) { userDisconnected = true; device.gatt.disconnect(); }
-  location.href = 'game.html' + (demoQ ? '?sim' : ''); };
+  await endRide(true);     // saves what was ridden so far
+  location.href = file + (demoQ ? '?sim' : '');
+}
+$('gameBtn').onclick = () => openPage('game', 'game.html');
+$('coachBtn').onclick = () => openPage('coach', 'coach.html');
 $('endRide').onclick = () => endRide(false);
 
 async function endRide(auto) {
