@@ -11,6 +11,8 @@
   /* Boombox: level = volume knob, cadence = speaker, trainings = cassettes. All sizes hang on --u, so it fits any screen. */
   :root { --yellow: #ffd800; --pink: #ff2e93; --blue: #3347ff; --orange: #ff8a00; --ink: #111;
           --u: min(1.55vw, 2.45vh); --line: max(2px, .2em); }
+  /* Android: vh counts the screen without the address bar, dvh is what you really see */
+  @supports (height: 1dvh) { :root { --u: min(1.55vw, 2.45dvh); } }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--yellow); color: var(--ink); overflow: hidden; font: 500 var(--u)/1.2 Outfit, -apple-system, Roboto, sans-serif; }
@@ -28,26 +30,30 @@
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: .7em; }
   .top h1 { flex: 1; font-size: 2em; line-height: 1.05; }
 
-  /* riding */
+  /* riding. Text in a panel is sized by that panel (cqw, cqh), so it cannot fall out. --n = number of characters */
+  #tname { font-size: max(15px, min(2em, 62vw / var(--n, 20))); }
+  [data-status]:empty { display: none; }
   .app { height: 100%; display: flex; flex-direction: column; gap: 1.2em; padding: 1.3em 1.6em 1.8em; }
   .box { flex: 1; min-height: 0; background: var(--blue); border: .3em solid var(--ink); border-radius: 2em; box-shadow: .55em .55em 0 var(--ink);
          padding: 1.3em; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 1.2em; }
-  .pan { border: .25em solid var(--ink); border-radius: 1.4em; display: flex; align-items: center; justify-content: center; gap: 1em; min-width: 0; min-height: 0; }
+  .pan { border: .25em solid var(--ink); border-radius: 1.4em; display: flex; align-items: center; justify-content: center; gap: 4%; min-width: 0; min-height: 0; container-type: size; }
   .knob { background: var(--pink); }
-  .knob svg { width: 21em; height: 90%; max-width: 52%; }
+  .knob svg { width: min(46cqw, 94cqh); height: min(46cqw, 94cqh); flex: none; }
   .knob text { font-weight: 900; font-size: 16px; text-anchor: middle; }
   .knob text.on { font-size: 25px; fill: var(--yellow); }
   #hand { transition: transform .4s; transform-origin: 100px 100px; }
-  .lvl { text-align: center; min-width: 9.5em; }
-  .ttl { font-weight: 900; letter-spacing: .06em; font-size: 1.3em; }
-  .level { font-size: 12em; line-height: .88; } .level.range { font-size: 5.6em; } .level.word { font-size: 5em; }
-  .spk { background: var(--orange); container-type: size; }
-  .cone { width: min(94cqw, 94cqh); height: min(94cqw, 94cqh); flex: none; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  .lvl { text-align: center; width: 44cqw; }
+  .ttl { font-weight: 900; letter-spacing: .06em; font-size: min(11cqh, 6.6cqw); line-height: 1.1; }
+  #bike { font-size: min(11cqh, 5.8cqw); letter-spacing: 0; }
+  .level { font-size: min(38cqw, 62cqh, 54cqw / var(--n, 1)); line-height: .92; white-space: nowrap; }
+  .spk { background: var(--orange); }
+  .cone { --d: min(48cqw, 92cqh); width: var(--d); height: var(--d); flex: none; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
           background: radial-gradient(circle closest-side, #fff 0 64%, var(--ink) 64% 69%, #444 69% 79%, var(--ink) 79% 85%, #444 85% 91%, var(--ink) 91%); }
   .cone.beat { animation: thump var(--beat, 1s) infinite; }
   @keyframes thump { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.045); } }
-  .rpm { font-size: 4.6em; line-height: 1; } .rpm.word { font-size: 2.7em; }
-  .hint { font-weight: 900; font-size: 1.15em; max-width: 11em; }
+  .cone .ttl { font-size: calc(var(--d) * .085); } .cone .ttl.icon { font-size: calc(var(--d) * .2); }
+  .rpm { font-size: calc(var(--d) * .25); line-height: 1; } .rpm.word { font-size: calc(var(--d) * .14); }
+  .hint { font-weight: 900; font-size: min(17cqh, 8.4cqw); line-height: 1.15; width: 40cqw; } .hint span { display: block; white-space: nowrap; }
   .deck { grid-column: 1 / -1; background: var(--ink); color: #fff; border-radius: 1em; padding: .9em 1.3em; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.6em; align-items: center; border: .25em solid var(--ink); }
   .left { font-size: 3.6em; color: var(--yellow); line-height: 1; font-variant-numeric: tabular-nums; min-width: 3.1em; }
   .next { min-width: 8.5em; } .next b { font-size: 1.5em; display: block; }
@@ -120,12 +126,16 @@
   /* upright phone or tablet: stack, sized by the width */
   @media (orientation: portrait) {
     :root { --u: min(4vw, 2vh); }
+    @supports (height: 1dvh) { :root { --u: min(4vw, 2dvh); } }
     .app { padding: 1.1em 1.1em 1.6em; gap: .9em; } .screen { padding: 1.1em 1.1em 2em; }
-    .top h1 { font-size: 1.6em; } .app .top h1 { flex-basis: 100%; }
+    .top h1 { font-size: 1.6em; }
+    /* title on one line; under it the step, sound and Stop. The connection only shows when something is wrong */
+    .app .top { display: grid; grid-template-columns: 1fr auto auto; gap: .5em .7em; } .app .top h1 { grid-column: 1 / -1; white-space: nowrap; }
+    #tname { font-size: max(13px, min(1.6em, 122vw / var(--n, 20))); }
+    #stepNo { grid-area: 2 / 1; } .app [data-sound] { grid-area: 2 / 2; } #stop { grid-area: 2 / 3; }
+    .app [data-status] { grid-area: 3 / 1; } .app [data-connect] { grid-area: 3 / 2 / auto / span 2; }
+    .app .top .fine, .app .top .badge, #awake { display: none; }
     .box { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) auto; padding: .8em; gap: .8em; border-radius: 1.6em; }
-    .knob { gap: .3em; } .knob svg { width: 11em; max-width: 50%; }
-    .lvl { min-width: 7em; } .ttl { font-size: 1.15em; } .level { font-size: 8em; } .level.range { font-size: 3.9em; } .level.word { font-size: 3.2em; }
-    .rpm { font-size: 3em; } .rpm.word { font-size: 1.8em; } .hint { font-size: 1em; max-width: 5.5em; line-height: 1.05; } #awake { display: none; }
     #cats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1.1em; padding: 0 1.1em .4em; scrollbar-width: none; }
     .deck { grid-template-columns: auto 1fr; gap: .5em 1.2em; padding: .7em .9em; } .deck .eq { grid-column: 1 / -1; grid-row: 2; height: 3.4em; } .left { font-size: 2.6em; }
     .next b { font-size: 1.2em; }
@@ -155,7 +165,8 @@
       <div class="lvl"><div class="ttl">LEVEL</div><div class="big level" id="target">–</div><div class="ttl" id="bike">Bike not connected</div></div>
     </div>
     <div class="pan spk"><div class="cone" id="cone">
-      <div class="ttl" id="rpmLabel">RPM</div><div class="big rpm" id="rpm">–</div><div class="hint" id="rpmHint"></div></div></div>
+      <div class="ttl" id="rpmLabel">RPM</div><div class="big rpm" id="rpm">–</div></div>
+      <div class="hint" id="rpmHint"></div></div>
     <div class="deck" id="deck">
       <div><span class="small">this step</span><div class="big left" id="left">–</div></div>
       <div class="eq" id="profile" aria-hidden="true"></div>
@@ -273,13 +284,21 @@ async function connect() {
     setStatus('Connected'); $$('[data-connect]').forEach((b) => (b.hidden = true)); keepAwake();
   } catch (e) { if (e.name !== 'NotFoundError') setStatus('Failed: ' + e.message); }
 }
-function setStatus(t) { $$('[data-status]').forEach((e) => (e.textContent = t)); }
+function setStatus(t) { $$('[data-status]').forEach((e) => { e.textContent = t; e.classList.toggle('fine', t === 'Connected'); }); }
 function onData(d) { Object.assign(bike.state, d); bike.at = Date.now(); render(); }
 $$('[data-connect]').forEach((b) => (b.onclick = connect));
 $('aBtn').onclick = connect;
 const fresh = () => bike.at > 0 && Date.now() - bike.at < 3000;
 
 // ---------- screen stays on ----------
+// Android only: hide the address bar while riding, that leaves more room. Needs a tap, so only call it from one.
+async function fullScreen(on) {
+  if (!/Android/.test(navigator.userAgent) || !document.fullscreenEnabled) return;
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (!on && document.fullscreenElement) await document.exitFullscreen();
+  } catch (e) { /* not allowed: the page works without it */ }
+}
 let wakeLock = null;
 async function keepAwake() {
   try { if (!wakeLock && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen');
@@ -386,7 +405,7 @@ function showDetail(i) {
     at += g.steps.reduce((a, s) => a + s.secs, 0) * (g.times - 1);
     return g.times > 1 ? `<div class="group"><span class="big">${g.times}×</span><div>${lines}</div></div>` : lines;
   }).join('');
-  $('dtStart').onclick = () => start(i);
+  $('dtStart').onclick = () => { fullScreen(true); start(i); };
   $$('.screen').forEach((x) => (x.hidden = x.id !== 'detail'));
   $('detail').scrollTop = 0;
 }
@@ -447,12 +466,12 @@ async function showBenchmark() {
 $('toSettings').onclick = () => { showRiders(); showBenchmark(); $$('.screen').forEach((x) => (x.hidden = x.id !== 'settings')); };
 
 // ---------- end screen + saving ----------
-$('stop').onclick = () => { if (confirm('Stop this training? What you rode so far is saved.')) finish(true); };
+$('stop').onclick = () => { if (confirm('Stop this training? What you rode so far is saved.')) finish(true); else fullScreen(true); };
 $('again').onclick = backToPicker;
 
 async function finish(early) {
   if (finished) return;
-  finished = true; $('alert').hidden = true;
+  finished = true; $('alert').hidden = true; fullScreen(false);
   const done = ride; ride = null;
   const summary = summarize(done, JSON.parse(localStorage.getItem('bikeSettings') || 'null') || DEFAULT_SETTINGS);
   // a ramp test ends when you cannot go on, so stopping is finishing
@@ -486,10 +505,12 @@ const stepText = (s) => [s.level === null ? 'Free' : `Level ${levelText(s)}`, s.
 function drawSpeaker(step) {
   const now = fresh() && bike.state.cadence !== undefined ? Math.round(bike.state.cadence) : null, hint = cadenceHint(now, step.rpm);
   const word = step.sprint ? 'Go!' : !step.rpm && step.pos ? POS[step.pos].word : null;
+  $('rpmLabel').classList.toggle('icon', !!word && !step.sprint);
   $('rpmLabel').textContent = step.sprint ? 'SPRINT' : word ? POS[step.pos].icon : 'RPM';
   $('rpm').textContent = word ?? step.rpm ?? now ?? '–'; $('rpm').classList.toggle('word', !!word);
-  $('rpmHint').textContent = step.sprint ? 'as fast as you can' : !step.rpm ? (word ? (now === null ? '' : `${now} rpm`) : 'your own pace')
-    : hint === null ? '' : hint === 'ok' ? `✓ now ${now}` : `now ${now} · ${hint} ${hint === 'faster' ? '↑' : '↓'}`;
+  const says = step.sprint ? ['as fast as', 'you can'] : !step.rpm ? (word ? (now === null ? [] : [`${now} rpm`]) : ['your own', 'pace'])
+    : hint === null ? [] : hint === 'ok' ? [`✓ now ${now}`] : [`now ${now}`, `${hint} ${hint === 'faster' ? '↑' : '↓'}`];
+  $('rpmHint').innerHTML = says.map((s) => `<span>${s}</span>`).join('');
   const beat = step.rpm && !step.sprint ? `${60 / step.rpm}s` : '';     // the speaker thumps in the rhythm to pedal
   $('cone').classList.toggle('beat', !!beat);
   if (beat && $('cone').style.getPropertyValue('--beat') !== beat) $('cone').style.setProperty('--beat', beat);
@@ -498,13 +519,12 @@ function drawSpeaker(step) {
 function render() {
   if (!training || finished) { $('alert').hidden = true; return; }
   const st = trainingState(training, elapsed);
-  $('tname').textContent = training.name;
+  $('tname').textContent = training.name; $('tname').style.setProperty('--n', training.name.length);
   $('profile').innerHTML = profileHtml(training, elapsed);
   if (st.done) return;
   const step = st.step, level = bike.state.resistance;
   $('stepNo').textContent = `Step ${st.index + 1} of ${training.steps.length} · ${fmt(training.total - elapsed)} to go`;
-  $('target').textContent = levelText(step);
-  $('target').classList.toggle('range', !!step.maxLevel || step.level >= 10); $('target').classList.toggle('word', step.level === null);
+  $('target').textContent = levelText(step); $('target').style.setProperty('--n', levelText(step).length);
   drawKnob(step); drawSpeaker(step);
   const shown = fresh() && level !== undefined ? level : step.level ?? 1;       // the knob points at the bike's own level
   $('hand').style.transform = `rotate(${knobAngle(Math.min(crew.bikeMax, Math.max(1, shown)))}deg)`;

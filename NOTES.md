@@ -39,8 +39,14 @@ Test pages without a bike: `?demo` (dashboard, history), `?sim` (game, coach).
 10. **Training detail:** a tape opens its steps and levels first; tapping the profile while riding shows any step for 5 seconds.
     "Riders" also shows watts per level, measured from the rides saved on the device.
 
+11. **Layout for Android phones** (after a first real ride on a Pixel 10 Pro): text in a panel is sized by that panel
+    (`cqw`/`cqh`), the cadence hint sits next to the speaker, one compact header row in portrait, and on Android
+    Start opens full screen.
+
 ## Decisions and hardware limits
 
+- **Sizes:** use `dvh`, not `vh`. On Android `vh` counts the screen without the address bar, which made everything too big.
+  Real visible sizes on a Pixel 10 Pro, estimated from screenshots: about 849 × 329 (landscape) and 412 × 795 (portrait).
 - **Known watts per level:** only level 4 was ever captured here (86-95 W at 71-77 rpm). Read the others from "Watts per level".
 - **Levels, not watts:** the rider finds this bike's watts inaccurate. % FTP was converted to levels with one anchor:
   level 10 can be held for 1-2 minutes, 7-8 for 3 minutes, and level 1 has almost no resistance (so it is never used). That is an estimate, still to be checked on the bike. The table is in `trainings.js`.
@@ -69,7 +75,8 @@ All pass. Layout was checked with screenshots at desktop, tablet and phone sizes
 
 ## Not yet tested on real hardware
 
-- Coach on the Android tablet (Chrome): connecting, alerts, sound, screen staying on.
+- Coach on the Android tablet (Chrome). On a Pixel 10 Pro connecting, level, cadence and screen staying on work;
+  full screen on Start is not yet tried on a real phone.
 - Dashboard: screen staying on, auto-reconnect when the console switches off, ride timer pausing.
 - Garmin Connect accepting the exported TCX file.
 - iPhone via Bluefy (connection, sound with the silent switch, screen lock, Garmin download).
